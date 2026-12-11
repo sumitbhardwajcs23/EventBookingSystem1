@@ -70,7 +70,7 @@ export function CategoryList({
 
   return (
     <section aria-label="Event categories" className="mx-auto max-w-7xl px-4 py-2 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-center justify-center gap-3">
+      <div className="no-scrollbar flex flex-nowrap items-center gap-2.5 overflow-x-auto whitespace-nowrap pb-1 lg:justify-center">
         {items.map((cat) => {
           const isSelected = activeCategory.toLowerCase() === cat.slug.toLowerCase();
           const meta = getCategoryMeta(cat.slug);

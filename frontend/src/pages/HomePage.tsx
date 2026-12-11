@@ -292,7 +292,7 @@ export function HomePage() {
       <section
         id="offers"
         aria-label="Exclusive StagePass Experiences"
-        className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8"
+        className="scroll-mt-20 mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8"
       >
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>

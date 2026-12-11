@@ -106,7 +106,7 @@ export function EventCarousel({
           tabIndex={0}
           onKeyDown={handleKeyDown}
           aria-label={title}
-          className="mt-4 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 focus:outline-none"
+          className="no-scrollbar mt-4 flex min-w-0 snap-x snap-mandatory gap-4 overflow-x-auto pb-2 focus:outline-none"
         >
           {events.map((event) => (
             <div

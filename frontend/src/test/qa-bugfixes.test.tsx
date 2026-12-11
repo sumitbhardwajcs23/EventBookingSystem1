@@ -173,7 +173,7 @@ describe('QA Remediation — Priority 3 Regression Tests (BUG 6, BUG 7, BUG 8, B
     const hero = await screen.findByRole('region', { name: /featured events carousel/i });
     expect(hero).toHaveClass('pt-6');
 
-    const sportsTrack = await screen.findByLabelText(/sports & stadium experiences/i);
+    const sportsTrack = await screen.findByLabelText(/^sports & stadium experiences$/i);
     expect(sportsTrack).toHaveClass('no-scrollbar');
   });
 

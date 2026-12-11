@@ -142,7 +142,7 @@ export function HeroCarousel({ events, isLoading = false, onBook }: HeroCarousel
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onKeyDown={handleKeyDown}
-      className="bg-white pb-4 pt-4 focus:outline-none dark:bg-slate-950"
+      className="bg-white pb-4 pt-6 focus:outline-none dark:bg-slate-950 sm:pt-8"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

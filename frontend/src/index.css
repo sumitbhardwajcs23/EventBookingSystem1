@@ -7,3 +7,13 @@
     @apply outline-2 outline-offset-2 outline-primary-600 dark:outline-primary-400;
   }
 }
+
+@layer utilities {
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}

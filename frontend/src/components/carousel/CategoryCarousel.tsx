@@ -116,7 +116,7 @@ export function CategoryCarousel({
 
       <div
         ref={trackRef}
-        className="mt-4 flex gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-4 sm:overflow-visible lg:grid-cols-8"
+        className="no-scrollbar mt-4 flex min-w-0 gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-4 sm:overflow-visible lg:grid-cols-8"
       >
         {items.map((cat) => {
           const meta = getCategoryMeta(cat.slug);

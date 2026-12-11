@@ -12,7 +12,7 @@ export function MainLayout() {
         Skip to main content
       </a>
       <NavBar />
-      <main id="main-content" className="flex-1">
+      <main id="main-content" className="min-w-0 flex-1">
         <Outlet />
       </main>
       <Footer />
