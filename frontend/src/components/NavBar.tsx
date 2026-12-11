@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchEventCities } from '../api/events';
 import { useAuth } from '../context/AuthContext';
 import { useCity } from '../context/CityContext';
@@ -41,11 +41,21 @@ export function NavBar() {
   });
 
   const urlCity = searchParams.get('city');
+  // The URL is the source of truth while browsing the events listing.
+  // Also clear stale context when /events is opened without a city parameter.
   useEffect(() => {
-    if (location.pathname === '/events' && urlCity !== null && urlCity !== selectedCity) {
-      setSelectedCity(urlCity);
+    if (location.pathname === '/events') {
+      const cityFromUrl = urlCity ?? '';
+      if (cityFromUrl !== selectedCity) setSelectedCity(cityFromUrl);
     }
   }, [location.pathname, urlCity, selectedCity, setSelectedCity]);
+
+  // Keep the quick-search field aligned with browser back/forward navigation.
+  useEffect(() => {
+    if (location.pathname === '/events') {
+      setNavSearchText(searchParams.get('q') ?? '');
+    }
+  }, [location.pathname, searchParams]);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -74,14 +84,13 @@ export function NavBar() {
   };
 
   const handleCitySelect = (city: string) => {
+    // Update shared state immediately so the choice survives navigation to /events.
     setSelectedCity(city);
+
     if (location.pathname === '/events') {
       const next = new URLSearchParams(searchParams);
-      if (city) {
-        next.set('city', city);
-      } else {
-        next.delete('city');
-      }
+      if (city) next.set('city', city);
+      else next.delete('city');
       next.delete('page');
       setSearchParams(next);
     }
@@ -89,25 +98,108 @@ export function NavBar() {
 
   const handleNavSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const params = new URLSearchParams();
-    if (navSearchText.trim()) {
-      params.set('q', navSearchText.trim());
-    }
-    if (selectedCity) {
-      params.set('city', selectedCity);
-    }
+    // Preserve active event filters (e.g. category/date) while changing the query.
+    const params = new URLSearchParams(searchParams);
+    const query = navSearchText.trim();
+    if (query) params.set('q', query);
+    else params.delete('q');
+
+    if (selectedCity) params.set('city', selectedCity);
+    else params.delete('city');
+    params.delete('page');
+
     const qs = params.toString();
     setSearchOpen(false);
     setMenuOpen(false);
     navigate(qs ? `/events?${qs}` : '/events');
   };
 
-  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `px-1.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap ${
+  const activeCategory = (searchParams.get('category') ?? '').trim().toLowerCase();
+  const featuredNavCategories = new Set(['concert', 'sports', 'theatre']);
+
+  const buildEventsLink = (category?: string) => {
+    const params = new URLSearchParams();
+    if (category) params.set('category', category);
+    if (selectedCity) params.set('city', selectedCity);
+    const qs = params.toString();
+    return qs ? `/events?${qs}` : '/events';
+  };
+
+  interface NavItemConfig {
+    key: string;
+    label: string;
+    mobileLabel?: string;
+    to: string;
+    isActive: boolean;
+    mobileOnly?: boolean;
+  }
+
+  const navItems: NavItemConfig[] = [
+    { key: 'home', label: 'Home', to: '/', isActive: location.pathname === '/' },
+    {
+      key: 'explore',
+      label: 'Explore Events',
+      to: buildEventsLink(),
+      isActive:
+        (location.pathname === '/events' && !featuredNavCategories.has(activeCategory)) ||
+        location.pathname.startsWith('/events/'),
+    },
+    {
+      key: 'concert',
+      label: 'Concerts',
+      to: buildEventsLink('concert'),
+      isActive: location.pathname === '/events' && activeCategory === 'concert',
+    },
+    {
+      key: 'sports',
+      label: 'Sports',
+      to: buildEventsLink('sports'),
+      isActive: location.pathname === '/events' && activeCategory === 'sports',
+    },
+    {
+      key: 'theatre',
+      label: 'Theatre',
+      to: buildEventsLink('theatre'),
+      isActive: location.pathname === '/events' && activeCategory === 'theatre',
+    },
+    {
+      key: 'offers',
+      label: 'Offers',
+      to: '/offers',
+      isActive: location.pathname === '/offers',
+    },
+    {
+      key: 'my-bookings',
+      label: 'My Bookings',
+      to: '/my-bookings',
+      isActive: location.pathname === '/my-bookings',
+    },
+    {
+      key: 'about',
+      label: 'About',
+      to: '/about',
+      isActive: location.pathname === '/about',
+      mobileOnly: true,
+    },
+    ...(isAdmin
+      ? [
+          {
+            key: 'admin',
+            label: 'Admin',
+            mobileLabel: 'Admin Dashboard',
+            to: '/admin',
+            isActive: location.pathname.startsWith('/admin'),
+          },
+        ]
+      : []),
+  ];
+
+  const getNavItemClass = (isActive: boolean, extra = '') =>
+    `relative inline-flex items-center whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm transition-colors ${
       isActive
-        ? 'text-primary-600 underline decoration-2 underline-offset-8 dark:text-primary-400'
-        : 'text-slate-600 hover:text-primary-900 dark:text-slate-300 dark:hover:text-white'
-    }`;
+        ? 'bg-primary-50 font-semibold text-primary-700 ring-1 ring-inset ring-primary-200 dark:bg-primary-950/70 dark:text-primary-300 dark:ring-primary-800'
+        : 'font-medium text-slate-600 hover:bg-slate-100/80 hover:text-primary-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
+    } ${extra}`.trim();
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-100 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
@@ -119,42 +211,25 @@ export function NavBar() {
           <StagePassLogo />
         </Link>
 
-        <div className="hidden items-center gap-4 lg:flex">
-          <NavLink to="/" end className={navLinkClass}>
-            Home
-          </NavLink>
-          <NavLink to="/events" end className={navLinkClass}>
-            Explore Events
-          </NavLink>
-          <Link
-            to="/events?category=concert"
-            className="whitespace-nowrap px-1.5 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-primary-900 dark:text-slate-300 dark:hover:text-white"
-          >
-            Concerts
-          </Link>
-          <Link
-            to="/events?category=sports"
-            className="whitespace-nowrap px-1.5 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-primary-900 dark:text-slate-300 dark:hover:text-white"
-          >
-            Sports
-          </Link>
-          <Link
-            to="/events?category=theatre"
-            className="whitespace-nowrap px-1.5 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-primary-900 dark:text-slate-300 dark:hover:text-white"
-          >
-            Theatre
-          </Link>
-          <NavLink to="/offers" className={navLinkClass}>
-            Offers
-          </NavLink>
-          <NavLink to="/my-bookings" className={navLinkClass}>
-            My Bookings
-          </NavLink>
-          {isAdmin && (
-            <NavLink to="/admin" className={navLinkClass}>
-              Admin
-            </NavLink>
-          )}
+        <div className="hidden items-center gap-1.5 lg:flex">
+          {navItems
+            .filter((item) => !item.mobileOnly)
+            .map((item) => (
+              <Link
+                key={item.key}
+                to={item.to}
+                aria-current={item.isActive ? 'page' : undefined}
+                className={getNavItemClass(item.isActive)}
+              >
+                <span>{item.label}</span>
+                {item.isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-2 -bottom-0.5 h-0.5 rounded-full bg-primary-600 dark:bg-primary-400"
+                  />
+                )}
+              </Link>
+            ))}
         </div>
 
         <div className="flex items-center gap-2.5 sm:gap-3">
@@ -354,47 +429,23 @@ export function NavBar() {
               </select>
             </div>
 
-            <NavLink to="/" end onClick={() => setMenuOpen(false)} className={navLinkClass}>
-              Home
-            </NavLink>
-            <NavLink to="/events" end onClick={() => setMenuOpen(false)} className={navLinkClass}>
-              Explore Events
-            </NavLink>
-            <Link
-              to="/events?category=concert"
-              onClick={() => setMenuOpen(false)}
-              className="px-1.5 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-300"
-            >
-              Concerts
-            </Link>
-            <Link
-              to="/events?category=sports"
-              onClick={() => setMenuOpen(false)}
-              className="px-1.5 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-300"
-            >
-              Sports
-            </Link>
-            <Link
-              to="/events?category=theatre"
-              onClick={() => setMenuOpen(false)}
-              className="px-1.5 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-300"
-            >
-              Theatre
-            </Link>
-            <NavLink to="/offers" onClick={() => setMenuOpen(false)} className={navLinkClass}>
-              Offers
-            </NavLink>
-            <NavLink to="/my-bookings" onClick={() => setMenuOpen(false)} className={navLinkClass}>
-              My Bookings
-            </NavLink>
-            <NavLink to="/about" onClick={() => setMenuOpen(false)} className={navLinkClass}>
-              About
-            </NavLink>
-            {isAdmin && (
-              <NavLink to="/admin" onClick={() => setMenuOpen(false)} className={navLinkClass}>
-                Admin Dashboard
-              </NavLink>
-            )}
+            {navItems.map((item) => (
+              <Link
+                key={item.key}
+                to={item.to}
+                onClick={() => setMenuOpen(false)}
+                aria-current={item.isActive ? 'page' : undefined}
+                className={getNavItemClass(item.isActive, 'w-full justify-between px-3 py-2')}
+              >
+                <span>{item.mobileLabel ?? item.label}</span>
+                {item.isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 rounded-full bg-primary-600 dark:bg-primary-400"
+                  />
+                )}
+              </Link>
+            ))}
 
             <div className="mt-2 border-t border-slate-100 pt-3 dark:border-slate-800">
               {isAuthenticated && user ? (
