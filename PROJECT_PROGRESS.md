@@ -3,7 +3,7 @@
 | Milestone | Status | Tests | Git commits |
 | --- | --- | --- | --- |
 | M0 | Verified | Passed (backend health + frontend Vitest smoke) | Committed |
-| M1 | Pending | Pending | Pending |
+| M1 | In Progress | Pending | Pending |
 | M2 | Pending | Pending | Pending |
 | M3 | Pending | Pending | Pending |
 | M4 | Pending | Pending | Pending |
