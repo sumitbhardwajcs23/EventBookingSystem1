@@ -12,13 +12,43 @@ enum Role {
   ADMIN
 }
 
+enum Category {
+  concert
+  conference
+  sports
+  theatre
+}
+
 model User {
   id           String   @id @default(uuid()) @db.Uuid
   name         String   @db.VarChar(100)
   email        String   @unique @db.VarChar(255)
   passwordHash String   @map("password_hash") @db.VarChar(255)
   role         Role     @default(USER)
+  events       Event[]
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   @@map("users")
+}
+
+model Event {
+  id             String    @id @default(uuid()) @db.Uuid
+  eventCode      String    @unique @map("event_code") @db.VarChar(30)
+  name           String    @db.VarChar(150)
+  venue          String    @db.VarChar(150)
+  category       Category
+  eventDate      DateTime  @map("event_date") @db.Timestamptz
+  priceCents     Int       @map("price_cents")
+  totalSeats     Int       @map("total_seats")
+  seatsAvailable Int       @map("seats_available")
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz
+  createdBy      String    @map("created_by") @db.Uuid
+  creator        User      @relation(fields: [createdBy], references: [id])
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([eventDate])
+  @@index([category])
+  @@index([priceCents])
+  @@map("events")
 }
