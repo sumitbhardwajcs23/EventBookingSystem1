@@ -192,6 +192,8 @@ docker compose exec backend npx tsx prisma/seed.ts
 | `POST` | `/api/bookings/:id/cancel` | Protected | Atomically cancel booking & restore seats |
 | `GET` | `/api/admin/bookings` | Admin | List all customer bookings (paginated, status filter) |
 | `GET` | `/api/admin/stats` | Admin | Get event, ticket, booking, and revenue statistics |
+| `GET` | `/api/promotions` | Public | List active database-configured promotions |
+| `POST` | `/api/newsletter/subscribe` | Public | Validate & persist newsletter email subscription |
 
 Full request/response contracts are documented in [docs/api-documentation.md](docs/api-documentation.md).
 
@@ -211,9 +213,9 @@ npm run build
 
 **Observed Backend Test & Coverage Results** (`npm run test:coverage`):
 
-- **Test Suites**: `13 passed, 13 total` (unit, integration, concurrency)
-- **Tests**: `84 passed, 84 total`
-- **Coverage**: `96.83%` statements · `88.26%` branches · `99.21%` functions · `97.53%` lines (exceeding the 90% line / 85% branch gates)
+- **Test Suites**: `14 passed, 14 total` (unit, integration, concurrency)
+- **Tests**: `87 passed, 87 total`
+- **Coverage**: `96.37%` statements · `88.14%` branches · `99.33%` functions · `97.23%` lines (exceeding the 90% line / 85% branch gates)
 - **Concurrency Verification**:
   - 50 parallel 1-ticket booking requests against a 10-seat event → **10 succeeded (201), 40 rejected (409 `INSUFFICIENT_SEATS`), 0 seats remaining**.
   - 10 parallel cancellations of the same booking → **1 succeeded (200), 9 rejected (409 `ALREADY_CANCELLED`), seats restored once**.
@@ -230,8 +232,8 @@ npm run build
 
 **Observed Frontend Test Results** (`npm test -- --run`):
 
-- **Test Files**: `5 passed, 5 total` (`auth.test.tsx`, `events-and-bookings.test.tsx`, `admin.test.tsx`, `polish.test.tsx`, `stagepass-journeys.test.tsx`)
-- **Tests**: `22 passed, 22 total`
+- **Test Files**: `6 passed, 6 total` (`auth.test.tsx`, `events-and-bookings.test.tsx`, `admin.test.tsx`, `polish.test.tsx`, `stagepass-journeys.test.tsx`, `stagepass-master.test.tsx`)
+- **Tests**: `26 passed, 26 total`
 - **Lint / Typecheck / Build**: `0` ESLint errors, `tsc --noEmit` & `vite build` pass.
 
 ---
