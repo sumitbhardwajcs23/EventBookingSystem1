@@ -4,8 +4,14 @@ import { App } from '../App';
 import { mockAdminUser, mockRegularUser } from './mswServer';
 
 describe('Authentication, persistence, and route guards', () => {
-  it('redirects unauthenticated users from protected routes to /login', async () => {
+  it('allows guests to browse / publicly and redirects unauthenticated users from protected routes to /login', async () => {
     window.history.pushState({}, '', '/');
+    render(<App />);
+    expect(
+      await screen.findByRole('heading', { name: /book tickets\.\s*live the experience\./i }),
+    ).toBeInTheDocument();
+
+    window.history.pushState({}, '', '/my-bookings');
     render(<App />);
     expect(await screen.findByRole('heading', { name: /sign in/i })).toBeInTheDocument();
   });
@@ -19,7 +25,7 @@ describe('Authentication, persistence, and route guards', () => {
     expect(await screen.findByText(/name must be at least 2 characters/i)).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/full name/i), 'Asha Rao');
-    await user.type(screen.getByLabelText(/email/i), 'asha@example.com');
+    await user.type(screen.getByLabelText(/^email$/i), 'asha@example.com');
     await user.type(screen.getByLabelText(/password/i), 'Password1');
     await user.click(screen.getByRole('button', { name: /create account/i }));
 
@@ -31,7 +37,7 @@ describe('Authentication, persistence, and route guards', () => {
     window.history.pushState({}, '', '/login');
     render(<App />);
 
-    await user.type(screen.getByLabelText(/email/i), 'asha@example.com');
+    await user.type(screen.getByLabelText(/^email$/i), 'asha@example.com');
     await user.type(screen.getByLabelText(/password/i), 'WrongPass1');
     await user.click(screen.getByRole('button', { name: /sign in/i }));
     expect(await screen.findByText(/invalid email or password/i)).toBeInTheDocument();
@@ -58,7 +64,7 @@ describe('Authentication, persistence, and route guards', () => {
     await waitFor(() => {
       expect(window.location.pathname).toBe('/');
     });
-    expect(screen.queryByRole('link', { name: /admin/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^admin$/i })).not.toBeInTheDocument();
   });
 
   it('allows admin users to see Admin navigation and access /admin/events', async () => {
@@ -69,7 +75,7 @@ describe('Authentication, persistence, and route guards', () => {
     window.history.pushState({}, '', '/admin/events');
     render(<App />);
 
-    expect(await screen.findByRole('link', { name: /admin/i })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^admin$/i })).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: /manage events/i })).toBeInTheDocument();
   });
 });

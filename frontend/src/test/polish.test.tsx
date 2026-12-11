@@ -22,7 +22,7 @@ describe('Polish, accessibility, dark mode, session expiry, and edge states', ()
       JSON.stringify({ token: 'expired-jwt', user: mockRegularUser }),
     );
     server.use(
-      http.get('http://localhost:4000/api/events', () =>
+      http.get('http://localhost:4000/api/bookings/me', () =>
         HttpResponse.json(
           { error: { code: 'UNAUTHENTICATED', message: 'Token expired' } },
           { status: 401 },
@@ -30,7 +30,7 @@ describe('Polish, accessibility, dark mode, session expiry, and edge states', ()
       ),
     );
 
-    window.history.pushState({}, '', '/');
+    window.history.pushState({}, '', '/my-bookings');
     render(<App />);
 
     expect(await screen.findByRole('heading', { name: /sign in/i })).toBeInTheDocument();
@@ -38,10 +38,6 @@ describe('Polish, accessibility, dark mode, session expiry, and edge states', ()
   });
 
   it('renders loading skeleton while fetching events and 404 page for unknown routes', async () => {
-    localStorage.setItem(
-      'stagepass_auth',
-      JSON.stringify({ token: 'mock-user-jwt', user: mockRegularUser }),
-    );
     server.use(
       http.get('http://localhost:4000/api/events', async () => {
         await new Promise((r) => setTimeout(r, 80));
@@ -55,7 +51,7 @@ describe('Polish, accessibility, dark mode, session expiry, and edge states', ()
       }),
     );
 
-    window.history.pushState({}, '', '/');
+    window.history.pushState({}, '', '/events');
     render(<App />);
     expect(screen.getByLabelText(/loading events/i)).toBeInTheDocument();
     expect(await screen.findByText(/no events match your filters/i)).toBeInTheDocument();
@@ -68,12 +64,8 @@ describe('Polish, accessibility, dark mode, session expiry, and edge states', ()
   });
 
   it('combines price and date filters into search API query', async () => {
-    localStorage.setItem(
-      'stagepass_auth',
-      JSON.stringify({ token: 'mock-user-jwt', user: mockRegularUser }),
-    );
     const user = userEvent.setup();
-    window.history.pushState({}, '', '/');
+    window.history.pushState({}, '', '/events');
     render(<App />);
 
     await screen.findByText('Indie Rock Night');

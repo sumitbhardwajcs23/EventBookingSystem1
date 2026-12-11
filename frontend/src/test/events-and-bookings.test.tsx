@@ -14,11 +14,11 @@ function signInAsRegularUser() {
 describe('Event discovery, filters, booking modal, and My Bookings', () => {
   it('renders event cards with urgency cue, disabled sold-out and started buttons, and handles empty/error states', async () => {
     signInAsRegularUser();
-    window.history.pushState({}, '', '/');
+    window.history.pushState({}, '', '/events');
     render(<App />);
 
     expect(await screen.findByText('Indie Rock Night')).toBeInTheDocument();
-    expect(screen.getByText(/only 5 left/i)).toBeInTheDocument();
+    expect(screen.getByText(/5 left/i)).toBeInTheDocument();
 
     const soldOutBtn = screen.getByRole('button', { name: /sold out/i });
     expect(soldOutBtn).toBeDisabled();
@@ -35,22 +35,21 @@ describe('Event discovery, filters, booking modal, and My Bookings', () => {
         ),
       ),
     );
-    const user = userEvent.setup();
-    window.history.pushState({}, '', '/?page=2');
+    window.history.pushState({}, '', '/events?page=2');
     render(<App />);
     expect(await screen.findByText(/unable to load events/i)).toBeInTheDocument();
-    void user;
   });
 
   it('synchronizes search and filters with URL query params and renders empty state', async () => {
     signInAsRegularUser();
-    window.history.pushState({}, '', '/');
+    window.history.pushState({}, '', '/events');
     const user = userEvent.setup();
     render(<App />);
 
     await screen.findByText('Indie Rock Night');
 
-    await user.type(screen.getByPlaceholderText(/search events or venues/i), 'Sufi');
+    const searchInput = screen.getByPlaceholderText(/search events, artists, or venues/i);
+    await user.type(searchInput, 'Sufi');
     await user.selectOptions(screen.getByLabelText(/category/i), 'concert');
 
     await waitFor(() => {
@@ -60,8 +59,8 @@ describe('Event discovery, filters, booking modal, and My Bookings', () => {
     expect(await screen.findByText('Sufi Evening')).toBeInTheDocument();
     expect(screen.queryByText('Indie Rock Night')).not.toBeInTheDocument();
 
-    await user.clear(screen.getByPlaceholderText(/search events or venues/i));
-    await user.type(screen.getByPlaceholderText(/search events or venues/i), 'NonExistentShow');
+    await user.clear(searchInput);
+    await user.type(searchInput, 'NonExistentShow');
     expect(await screen.findByText(/no events match your filters/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /clear filters/i }));
@@ -70,13 +69,13 @@ describe('Event discovery, filters, booking modal, and My Bookings', () => {
 
   it('enforces stepper min/max, live total, books tickets, and shows API errors', async () => {
     signInAsRegularUser();
-    window.history.pushState({}, '', '/');
+    window.history.pushState({}, '', '/events');
     const user = userEvent.setup();
     render(<App />);
 
     await screen.findByText('Sufi Evening');
     const sufiCard = screen.getByText('Sufi Evening').closest('article')!;
-    await user.click(within(sufiCard).getByRole('button', { name: /book tickets/i }));
+    await user.click(within(sufiCard).getByRole('button', { name: /book now/i }));
 
     const dialog = await screen.findByRole('dialog');
     const decBtn = within(dialog).getByRole('button', { name: /decrease tickets/i });
@@ -117,7 +116,7 @@ describe('Event discovery, filters, booking modal, and My Bookings', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    expect(await screen.findByText(/only 3 left/i)).toBeInTheDocument();
+    expect(await screen.findByText(/3 left/i)).toBeInTheDocument();
   });
 
   it('displays My Bookings, shows Cancel only when canCancel is true, and confirms cancellation', async () => {

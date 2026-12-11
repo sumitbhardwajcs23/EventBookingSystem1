@@ -28,7 +28,7 @@ describe('Admin Events Dashboard', () => {
 
     await user.type(within(dialog).getByLabelText(/event code/i), 'NEW-2027');
     await user.type(within(dialog).getByLabelText(/event name/i), 'Summer Jazz Fest');
-    await user.type(within(dialog).getByLabelText(/venue/i), 'NCPA, Mumbai');
+    await user.type(within(dialog).getByLabelText(/^venue$/i), 'NCPA, Mumbai');
     await user.selectOptions(within(dialog).getByLabelText(/category/i), 'concert');
     await user.type(within(dialog).getByLabelText(/date & time/i), '2027-06-15T19:00');
     await user.clear(within(dialog).getByLabelText(/ticket price/i));
