@@ -1,0 +1,272 @@
+# StagePass — Event Ticket Booking System
+
+A full-stack, Test-Driven Development (TDD) Event Ticket Booking System built with **Node.js 20, TypeScript, Express, PostgreSQL 16, Prisma ORM, React 18, Vite, and Tailwind CSS 3**, following the [Event Ticket Booking System Specification](Event%20Ticket%20Booking%20System%20%E2%80%93%20PRD,%20SRS,%20Technical%20Design%20%26%20API%20Specification.md).
+
+---
+
+## Features
+
+- **Authentication & RBAC**: User registration (forced `USER` role, case-insensitive unique email, bcrypt password hashing cost ≥ 10, strength validation) and HS256 JWT login, protected routes, `ADMIN` role guards, and 10 req/min rate limiting on `/api/auth/*`.
+- **Event Management (Admin)**: Create, partial update, soft delete (preserving booking history and reserving `eventCode`), and atomic `add-seats` operations with PostgreSQL `CHECK` constraints (`price_cents >= 0`, `total_seats >= 0`, `0 <= seats_available <= total_seats`).
+- **Event Discovery & Search**: Upcoming events paginated and sorted by date/price; combinable search filters (`q`, `name`, `venue`, `category`, `dateFrom`, `dateTo`, `minPrice`, `maxPrice`, plus admin-only `includePast=true`) backed by PostgreSQL `pg_trgm` GIN indexes.
+- **Concurrency-Safe Booking Engine**: Atomic conditional `UPDATE` inside a Prisma transaction prevents overselling under parallel load; snapshots booking-time `unitPrice` and `totalPrice`.
+- **Atomic Cancellation**: `SELECT ... FOR UPDATE` row-level lock prevents double-cancellation seat inflation; enforces ownership (`403 NOT_BOOKING_OWNER`), start-time cutoff (`409 EVENT_STARTED`), and supports cancelling confirmed bookings of soft-deleted events prior to event start.
+- **Responsive Commercial SPA**: Deep indigo & slate design with light/dark mode, debounced URL-synced search & filters, booking stepper modal with live price calculation, seat urgency badges, accessible modal focus traps, and an Admin Events Dashboard.
+
+---
+
+## Technology Stack
+
+| Layer | Technologies |
+| --- | --- |
+| **Backend** | Node.js 20, TypeScript (strict), Express 4, Prisma 5, PostgreSQL 16, Zod, JWT (`HS256`), bcrypt, Pino, Helmet, CORS, `express-rate-limit` |
+| **Backend Testing** | Jest, ts-jest, Supertest, jest-junit |
+| **Frontend** | React 18, Vite 6, TypeScript (strict), Tailwind CSS 3, React Router 6, TanStack Query 5, React Hook Form, Zod, Axios, Lucide Icons |
+| **Frontend Testing** | Vitest, React Testing Library, MSW (Mock Service Worker), jsdom |
+| **DevOps** | Docker, Docker Compose, GitHub Actions CI |
+
+---
+
+## Architecture Diagram
+
+```
+┌───────────────────────────┐    HTTPS / JSON     ┌───────────────────────────────────────────┐    SQL (Prisma)    ┌──────────────────┐
+│  React 18 + Vite SPA      │ ──────────────────► │  Express + TypeScript REST API            │ ─────────────────► │  PostgreSQL 16   │
+│  (Tailwind CSS, Router,   │ ◄────────────────── │  Routes → Controllers → Services → Repos  │ ◄───────────────── │  Row Locks +     │
+│   TanStack Query, Zod)    │     Bearer JWT      │  Auth / Rate Limit / Helmet / Pino        │                    │  CHECK Rules     │
+└───────────────────────────┘                     └───────────────────────────────────────────┘                    └──────────────────┘
+```
+
+Additional technical documentation:
+- [Architecture Overview](docs/architecture.md)
+- [Database Design](docs/database-design.md)
+- [API Documentation](docs/api-documentation.md)
+- [Milestone Progress](PROJECT_PROGRESS.md)
+
+---
+
+## Folder Structure
+
+```
+.
+├── .github/workflows/ci.yml
+├── docker-compose.yml
+├── docs/
+│   ├── architecture.md
+│   ├── database-design.md
+│   ├── api-documentation.md
+│   └── screenshots/
+├── prompts/
+├── backend/
+│   ├── prisma/ (schema.prisma, migrations/, seed.ts)
+│   ├── src/
+│   │   ├── app.ts, server.ts, container.ts, config.ts
+│   │   ├── domain/ (clock.ts, errors.ts, types.ts)
+│   │   ├── middleware/ (auth.ts, errorHandler.ts, requestId.ts, validate.ts)
+│   │   ├── modules/ (auth/, events/, bookings/)
+│   │   └── utils/ (logger.ts)
+│   └── tests/ (unit/, integration/, concurrency/, helpers/)
+└── frontend/
+    └── src/ (api/, components/, context/, features/, hooks/, pages/, routes/, test/, types/, utils/)
+```
+
+---
+
+## Prerequisites
+
+- **Node.js** `>= 20` and **npm**
+- **Docker** & **Docker Compose** (or local PostgreSQL 16+)
+- **Git**
+
+---
+
+## Local Development Setup
+
+### 1. Start PostgreSQL
+
+```bash
+docker compose up -d db
+```
+
+Create the dedicated test database (one-time):
+
+```bash
+docker exec tbs-postgres psql -U postgres -c "CREATE DATABASE ticketing_test;"
+```
+
+### 2. Backend Setup
+
+```bash
+cd backend
+cp .env.example .env
+npm install
+npx prisma migrate deploy
+npm run seed          # creates admin + Appendix A sample events (idempotent)
+npm run dev           # http://localhost:4000
+```
+
+To also apply migrations to the test database:
+
+```bash
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/ticketing_test npx prisma migrate deploy
+```
+
+### 3. Frontend Setup
+
+```bash
+cd frontend
+cp .env.example .env   # VITE_API_URL=http://localhost:4000/api
+npm install
+npm run dev            # http://localhost:5173
+```
+
+---
+
+## Docker Compose Full-Stack Setup
+
+Build and start PostgreSQL, the backend API (auto-running `prisma migrate deploy`), and the Nginx-served React frontend:
+
+```bash
+docker compose up -d --build
+```
+
+- Frontend: `http://localhost:5173`
+- Backend API: `http://localhost:4000/api/health`
+
+To seed sample events and the default admin user inside Docker:
+
+```bash
+docker compose exec backend npx tsx prisma/seed.ts
+```
+
+---
+
+## Environment Variables
+
+### Backend (`backend/.env`)
+
+| Variable | Description | Example |
+| --- | --- | --- |
+| `DATABASE_URL` | Primary PostgreSQL connection string | `postgresql://postgres:postgres@localhost:5432/ticketing` |
+| `TEST_DATABASE_URL` | Dedicated PostgreSQL DB for Jest integration/concurrency tests | `postgresql://postgres:postgres@localhost:5432/ticketing_test` |
+| `JWT_SECRET` | Secret key for HS256 JWT signing (≥ 16 chars) | `change-me-long-random-string` |
+| `JWT_EXPIRES_IN` | Access token lifetime | `1h` |
+| `BCRYPT_COST` | bcrypt salt rounds (`10`–`12`) | `10` |
+| `CORS_ORIGIN` | Allowed frontend origin(s) | `http://localhost:5173` |
+| `ADMIN_EMAIL` | Admin email created by `npm run seed` | `admin@example.com` |
+| `ADMIN_PASSWORD` | Admin password created by `npm run seed` | `ChangeMe123` |
+| `PORT` | Backend HTTP port | `4000` |
+
+### Frontend (`frontend/.env`)
+
+| Variable | Description | Example |
+| --- | --- | --- |
+| `VITE_API_URL` | Backend API base URL | `http://localhost:4000/api` |
+
+---
+
+## API Endpoints Summary
+
+| Method | Endpoint | Access | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | Public | Health check |
+| `POST` | `/api/auth/register` | Public | Register a `USER` account |
+| `POST` | `/api/auth/login` | Public | Authenticate and receive JWT |
+| `GET` | `/api/events` | Protected | List upcoming events (paginated, sorted) |
+| `GET` | `/api/events/search` | Protected | Search & filter upcoming events |
+| `GET` | `/api/events/:id` | Protected | Get single event details |
+| `POST` | `/api/events` | Admin | Create an event |
+| `PUT` | `/api/events/:id` | Admin | Update an event |
+| `DELETE` | `/api/events/:id` | Admin | Soft-delete an event |
+| `POST` | `/api/events/:id/add-seats` | Admin | Add seats to an event |
+| `POST` | `/api/events/:id/book` | Protected | Atomically book N tickets |
+| `GET` | `/api/bookings/me` | Protected | List caller's bookings |
+| `POST` | `/api/bookings/:id/cancel` | Protected | Atomically cancel booking & restore seats |
+
+Full request/response contracts are documented in [docs/api-documentation.md](docs/api-documentation.md).
+
+---
+
+## Running Tests & Coverage Report
+
+### Backend
+
+```bash
+cd backend
+npm run test:coverage
+npm run lint
+npm run typecheck
+npm run build
+```
+
+**Observed Backend Test & Coverage Results** (`npm run test:coverage`):
+
+- **Test Suites**: `12 passed, 12 total` (unit, integration, concurrency)
+- **Tests**: `80 passed, 80 total`
+- **Coverage**: `97.95%` statements · `93.41%` branches · `97.77%` functions · `97.92%` lines (exceeding the 90% line / 85% branch gates)
+- **Concurrency Verification**:
+  - 50 parallel 1-ticket booking requests against a 10-seat event → **10 succeeded (201), 40 rejected (409 `INSUFFICIENT_SEATS`), 0 seats remaining**.
+  - 10 parallel cancellations of the same booking → **1 succeeded (200), 9 rejected (409 `ALREADY_CANCELLED`), seats restored once**.
+
+### Frontend
+
+```bash
+cd frontend
+npm test -- --run
+npm run lint
+npm run typecheck
+npm run build
+```
+
+**Observed Frontend Test Results** (`npm test -- --run`):
+
+- **Test Files**: `4 passed, 4 total` (`auth.test.tsx`, `events-and-bookings.test.tsx`, `admin.test.tsx`, `polish.test.tsx`)
+- **Tests**: `16 passed, 16 total`
+- **Lint / Typecheck / Build**: `0` ESLint errors, `0` ESLint warnings, `tsc --noEmit` & `vite build` pass.
+
+---
+
+## Screenshots
+
+Manual UI screenshots can be placed in `docs/screenshots/` after starting the application locally (`http://localhost:5173`).
+
+---
+
+## Known Limitations & Future Enhancements
+
+- **Out of scope for v1** (per PRD Section 2.3 & 11.4): payment gateway integration, email/SMS notifications, visual seat maps, waitlists, per-user ticket caps, separate organiser accounts, refund processing, QR ticket PDFs, and i18n.
+- **GitHub Actions CI**: `.github/workflows/ci.yml` has been authored and aligned with local test/build scripts, and has not yet been executed on a remote GitHub Actions runner until pushed to GitHub.
+
+---
+
+## Git Workflow
+
+Commits follow Conventional Commits (`chore:`, `test:`, `feat:`, `refactor:`, `docs:`) with separate **RED** (failing test) → **GREEN** (minimal passing implementation) → **REFACTOR** commits for backend business logic and test-first Vitest suites on the frontend.
+
+---
+
+## My AI Usage
+
+- **Tools Used**: Google Antigravity (`Gemini 4 Hydrogen (High)`).
+- **How It Was Used**:
+  - Scaffolded the project structure, Dockerfiles, GitHub Actions CI workflow, Prisma schema/migrations, Express modules, and React/Tailwind components.
+  - Executed Red → Green → Refactor test cycles for auth, event CRUD, search filters, atomic booking, row-locked cancellation, and frontend MSW/RTL test suites.
+- **Mistakes Caught & Fixed**:
+  - **`setupEnv.ts` DB isolation**: Initially `dotenv.config()` in `config.ts` loaded the development `DATABASE_URL` before test overrides; fixed by loading `dotenv.config()` first in `tests/setupEnv.ts` and forcing `DATABASE_URL` to `TEST_DATABASE_URL`.
+  - **TypeScript parent `node_modules` resolution**: Confining `"typeRoots": ["./node_modules/@types"]` isolated typechecking from unrelated parent-folder `@types`.
+  - **React modal `useFocusTrap` re-render bug**: Passing an inline `onEscape` callback in `useEffect` dependencies caused typing inside `EventFormModal` and `AddSeatsDialog` to steal focus back to the close button; fixed by storing `onEscape` in a ref.
+  - **Search clear-filters debounce race**: Clearing the search input while a 300 ms debounced value was still pending briefly re-wrote `?q=...` into the URL; fixed by guarding the debounce effect with `debouncedSearch === searchInput`.
+  - **Docker build context & `tsconfig.build.json`**: Added `.dockerignore` files and copied `tsconfig.build.json` plus `prisma` CLI into `backend/Dockerfile`.
+- **Verification Performed**: All backend unit, integration, and real PostgreSQL concurrency tests (80/80), frontend Vitest/RTL/MSW tests (16/16), TypeScript checks, ESLint checks, production builds, and live Docker Compose stack (`db`, `backend`, `frontend`) health/API smoke checks were executed and observed directly.
+
+---
+
+## Submission Instructions
+
+1. Export the raw, unedited AI session transcript into `prompts/` (see [prompts/README.md](prompts/README.md)).
+2. Verify a clean working tree (`git status`) and create/verify a Git bundle if submitting offline:
+
+```bash
+git bundle create <your-full-name>.bundle --all
+git bundle verify <your-full-name>.bundle
+```
