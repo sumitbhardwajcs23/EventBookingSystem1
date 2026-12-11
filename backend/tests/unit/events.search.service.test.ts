@@ -7,7 +7,6 @@ import type {
   EventRepository,
   EventSearchQuery,
   EventSearchResult,
-  UpdateEventRepoInput,
 } from '../../src/modules/events/events.repository';
 import { EventService } from '../../src/modules/events/events.service';
 

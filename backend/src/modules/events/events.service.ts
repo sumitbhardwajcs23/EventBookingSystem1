@@ -1,9 +1,15 @@
 import type { Clock } from '../../domain/clock';
-import { ConflictError, NotFoundError, ValidationError } from '../../domain/errors';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from '../../domain/errors';
 import type { EventCategory, PaginatedResult, UserRole } from '../../domain/types';
 import type {
   EventRecord,
   EventRepository,
+  EventSearchQuery,
   EventSortOption,
   UpdateEventRepoInput,
 } from './events.repository';
@@ -191,14 +197,77 @@ export class EventService {
     return toPublicEvent(updated);
   }
 
-  async listUpcomingEvents(_input: ListEventsInput): Promise<PaginatedResult<PublicEvent>> {
-    throw new Error('Not implemented');
+  async listUpcomingEvents(input: ListEventsInput): Promise<PaginatedResult<PublicEvent>> {
+    return this.executeSearch(
+      {
+        page: input.page,
+        limit: input.limit,
+        sort: input.sort,
+        includePast: false,
+      },
+      'USER',
+    );
   }
 
   async searchEvents(
-    _input: SearchEventsInput,
-    _callerRole: UserRole,
+    input: SearchEventsInput,
+    callerRole: UserRole,
   ): Promise<PaginatedResult<PublicEvent>> {
-    throw new Error('Not implemented');
+    return this.executeSearch(input, callerRole);
+  }
+
+  private async executeSearch(
+    input: SearchEventsInput,
+    callerRole: UserRole,
+  ): Promise<PaginatedResult<PublicEvent>> {
+    const includePast = Boolean(input.includePast);
+    if (includePast && callerRole !== 'ADMIN') {
+      throw new ForbiddenError('Only admins can include past events.', 'FORBIDDEN');
+    }
+
+    if (input.dateFrom && input.dateTo && input.dateFrom.getTime() > input.dateTo.getTime()) {
+      throw new ValidationError('Invalid date range.', [
+        { field: 'dateFrom', message: 'dateFrom must be before or equal to dateTo' },
+      ]);
+    }
+
+    if (
+      input.minPrice !== undefined &&
+      input.maxPrice !== undefined &&
+      input.minPrice > input.maxPrice
+    ) {
+      throw new ValidationError('Invalid price range.', [
+        { field: 'minPrice', message: 'minPrice must be less than or equal to maxPrice' },
+      ]);
+    }
+
+    const page = input.page ?? 1;
+    const limit = Math.min(Math.max(input.limit ?? 12, 1), 50);
+    const sort: EventSortOption = input.sort ?? 'date';
+
+    const query: EventSearchQuery = {
+      includePast,
+      now: this.clock.now(),
+      page,
+      limit,
+      sort,
+      ...(input.q ? { q: input.q.trim() } : {}),
+      ...(input.name ? { name: input.name.trim() } : {}),
+      ...(input.venue ? { venue: input.venue.trim() } : {}),
+      ...(input.category ? { category: input.category } : {}),
+      ...(input.dateFrom ? { dateFrom: input.dateFrom } : {}),
+      ...(input.dateTo ? { dateTo: input.dateTo } : {}),
+      ...(input.minPrice !== undefined ? { minPriceCents: toPriceCents(input.minPrice) } : {}),
+      ...(input.maxPrice !== undefined ? { maxPriceCents: toPriceCents(input.maxPrice) } : {}),
+    };
+
+    const result = await this.eventRepository.search(query);
+    return {
+      data: result.items.map(toPublicEvent),
+      page,
+      limit,
+      total: result.total,
+      totalPages: Math.ceil(result.total / limit),
+    };
   }
 }
