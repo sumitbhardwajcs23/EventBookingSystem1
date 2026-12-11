@@ -127,12 +127,59 @@ describe('StagePass public browsing, profile, categories, and admin APIs', () =>
     const toggled = await request(app)
       .patch('/api/categories/comedy')
       .set('Authorization', `Bearer ${admin.token}`)
-      .send({ isActive: false });
+      .send({ isActive: false, name: 'Comedy Nights', sortOrder: 10 });
     expect(toggled.status).toBe(200);
     expect(toggled.body.isActive).toBe(false);
+
+    // Duplicate category slug -> 409
+    const dupCat = await request(app)
+      .post('/api/categories')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ slug: 'comedy', name: 'Duplicate' });
+    expect(dupCat.status).toBe(409);
+
+    // Non-existent category update -> 404
+    const missingCat = await request(app)
+      .patch('/api/categories/does-not-exist')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ name: 'Missing' });
+    expect(missingCat.status).toBe(404);
+
+    // includeInactive=true: 403 for USER, 200 for ADMIN
+    const userInc = await request(app)
+      .get('/api/categories?includeInactive=true')
+      .set('Authorization', `Bearer ${user.token}`);
+    expect(userInc.status).toBe(403);
+
+    const adminInc = await request(app)
+      .get('/api/categories?includeInactive=true')
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(adminInc.status).toBe(200);
+    expect(adminInc.body.data.some((c: { slug: string }) => c.slug === 'comedy')).toBe(true);
+
+    // Creating event with inactive category -> 400 VALIDATION_ERROR
+    const inactiveEvt = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({
+        eventCode: 'INACT-1',
+        name: 'Inactive Cat Show',
+        venue: 'Delhi',
+        category: 'comedy',
+        eventDate: futureIso(5),
+        ticketPrice: 500,
+        totalSeats: 20,
+      });
+    expect(inactiveEvt.status).toBe(400);
   });
 
   it('exposes admin bookings and stats endpoints exclusively to ADMIN', async () => {
+    const emptyStats = await request(app)
+      .get('/api/admin/stats')
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(emptyStats.status).toBe(200);
+    expect(emptyStats.body.totalTicketsSold).toBe(0);
+
     const eventRes = await request(app)
       .post('/api/events')
       .set('Authorization', `Bearer ${admin.token}`)
@@ -147,10 +194,18 @@ describe('StagePass public browsing, profile, categories, and admin APIs', () =>
         totalSeats: 20,
       });
 
-    await request(app)
+    const bookRes = await request(app)
       .post(`/api/events/${eventRes.body.id}/book`)
       .set('Authorization', `Bearer ${user.token}`)
       .send({ tickets: 3 });
+
+    const bookToCancel = await request(app)
+      .post(`/api/events/${eventRes.body.id}/book`)
+      .set('Authorization', `Bearer ${user.token}`)
+      .send({ tickets: 1 });
+    await request(app)
+      .post(`/api/bookings/${bookToCancel.body.id}/cancel`)
+      .set('Authorization', `Bearer ${user.token}`);
 
     expect((await request(app).get('/api/admin/bookings')).status).toBe(401);
     expect(
@@ -163,16 +218,23 @@ describe('StagePass public browsing, profile, categories, and admin APIs', () =>
     ).toBe(403);
 
     const bookingsRes = await request(app)
-      .get('/api/admin/bookings')
+      .get('/api/admin/bookings?status=confirmed&page=1&limit=10')
       .set('Authorization', `Bearer ${admin.token}`);
     expect(bookingsRes.status).toBe(200);
     expect(bookingsRes.body.total).toBe(1);
     expect(bookingsRes.body.data[0]).toMatchObject({
+      id: bookRes.body.id,
       tickets: 3,
       totalPrice: 1500,
       user: { name: 'Asha Rao', email: 'asha@example.com' },
       event: { eventCode: 'STAT-001', city: 'Mumbai' },
     });
+
+    const cancelledRes = await request(app)
+      .get('/api/admin/bookings?status=cancelled')
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(cancelledRes.status).toBe(200);
+    expect(cancelledRes.body.total).toBe(1);
 
     const statsRes = await request(app)
       .get('/api/admin/stats')
@@ -181,7 +243,7 @@ describe('StagePass public browsing, profile, categories, and admin APIs', () =>
     expect(statsRes.body).toMatchObject({
       totalEvents: 1,
       upcomingEvents: 1,
-      totalBookings: 1,
+      totalBookings: 2,
       confirmedBookings: 1,
       totalTicketsSold: 3,
       totalRevenue: 1500,

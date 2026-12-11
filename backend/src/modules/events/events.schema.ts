@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { EVENT_CATEGORIES } from '../../domain/types';
 
 function emptyToUndefined(value: unknown): unknown {
   if (typeof value === 'string' && value.trim() === '') {
@@ -42,7 +41,15 @@ export const searchEventsQuerySchema = listEventsQuerySchema.extend({
   q: optionalTrimmedString,
   name: optionalTrimmedString,
   venue: optionalTrimmedString,
-  category: z.preprocess(emptyToUndefined, z.enum(EVENT_CATEGORIES).optional()),
+  city: optionalTrimmedString,
+  category: optionalTrimmedString,
+  featured: z.preprocess(
+    emptyToUndefined,
+    z
+      .enum(['true', 'false'])
+      .transform((v) => v === 'true')
+      .optional(),
+  ),
   dateFrom: optionalDate,
   dateTo: optionalEndDate,
   minPrice: optionalNonNegNumber,
@@ -67,14 +74,25 @@ export const createEventBodySchema = z.object({
     .trim()
     .min(1, 'Event name is required')
     .max(150, 'Event name must be at most 150 characters'),
+  description: z.string().trim().max(4000).optional(),
   venue: z
     .string({ required_error: 'Venue is required' })
     .trim()
     .min(1, 'Venue is required')
     .max(150, 'Venue must be at most 150 characters'),
-  category: z.enum(EVENT_CATEGORIES, {
-    errorMap: () => ({ message: 'Category must be one of: concert, conference, sports, theatre' }),
-  }),
+  address: z.string().trim().max(255).optional(),
+  city: z.string().trim().max(100).optional(),
+  category: z
+    .string({ required_error: 'Category is required' })
+    .trim()
+    .toLowerCase()
+    .min(1, 'Category is required')
+    .max(50),
+  imageUrl: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().max(500).nullable().optional(),
+  ),
+  isFeatured: z.boolean().optional(),
   eventDate: z.coerce.date({ invalid_type_error: 'Invalid event date' }),
   ticketPrice: z
     .number({ invalid_type_error: 'Ticket price must be a number' })

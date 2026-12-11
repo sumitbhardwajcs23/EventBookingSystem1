@@ -99,11 +99,12 @@ describe('Events CRUD integration', () => {
         });
 
       expect(res.status).toBe(201);
-      expect(res.body).toEqual({
+      expect(res.body).toMatchObject({
         id: expect.any(String),
         eventCode: 'CON-2027-001',
         name: 'Indie Rock Night',
         venue: 'JLN Stadium, Delhi',
+        city: 'Delhi',
         category: 'concert',
         eventDate,
         ticketPrice: 1499,

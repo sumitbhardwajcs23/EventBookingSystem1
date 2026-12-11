@@ -6,8 +6,13 @@ export interface EventRecord {
   id: string;
   eventCode: string;
   name: string;
+  description: string;
   venue: string;
+  address: string;
+  city: string;
   category: EventCategory;
+  imageUrl: string | null;
+  isFeatured: boolean;
   eventDate: Date;
   priceCents: number;
   totalSeats: number;
@@ -21,8 +26,13 @@ export interface EventRecord {
 export interface CreateEventRepoInput {
   eventCode: string;
   name: string;
+  description: string;
   venue: string;
+  address: string;
+  city: string;
   category: EventCategory;
+  imageUrl: string | null;
+  isFeatured: boolean;
   eventDate: Date;
   priceCents: number;
   totalSeats: number;
@@ -33,8 +43,13 @@ export interface CreateEventRepoInput {
 export interface UpdateEventRepoInput {
   eventCode?: string;
   name?: string;
+  description?: string;
   venue?: string;
+  address?: string;
+  city?: string;
   category?: EventCategory;
+  imageUrl?: string | null;
+  isFeatured?: boolean;
   eventDate?: Date;
   priceCents?: number;
   totalSeats?: number;
@@ -46,7 +61,9 @@ export interface EventSearchQuery {
   q?: string;
   name?: string;
   venue?: string;
+  city?: string;
   category?: EventCategory;
+  featured?: boolean;
   dateFrom?: Date;
   dateTo?: Date;
   minPriceCents?: number;
@@ -71,6 +88,7 @@ export interface EventRepository {
   softDelete(id: string, deletedAt: Date): Promise<void>;
   addSeats(id: string, seats: number): Promise<EventRecord | null>;
   search(query: EventSearchQuery): Promise<EventSearchResult>;
+  listCities(now: Date): Promise<string[]>;
 }
 
 export class PrismaEventRepository implements EventRepository {
@@ -166,6 +184,7 @@ export class PrismaEventRepository implements EventRepository {
         OR: [
           { name: { contains: query.q, mode: 'insensitive' } },
           { venue: { contains: query.q, mode: 'insensitive' } },
+          { city: { contains: query.q, mode: 'insensitive' } },
         ],
       });
     }
@@ -175,8 +194,19 @@ export class PrismaEventRepository implements EventRepository {
     if (query.venue) {
       conditions.push({ venue: { contains: query.venue, mode: 'insensitive' } });
     }
+    if (query.city) {
+      conditions.push({
+        OR: [
+          { city: { contains: query.city, mode: 'insensitive' } },
+          { venue: { contains: query.city, mode: 'insensitive' } },
+        ],
+      });
+    }
     if (query.category) {
-      conditions.push({ category: query.category });
+      conditions.push({ category: query.category.toLowerCase() });
+    }
+    if (query.featured) {
+      conditions.push({ isFeatured: true });
     }
     if (query.dateFrom) {
       conditions.push({ eventDate: { gte: query.dateFrom } });
@@ -212,5 +242,19 @@ export class PrismaEventRepository implements EventRepository {
     ]);
 
     return { items, total };
+  }
+
+  async listCities(now: Date): Promise<string[]> {
+    const rows = await this.prisma.event.findMany({
+      where: {
+        deletedAt: null,
+        eventDate: { gt: now },
+        city: { not: '' },
+      },
+      distinct: ['city'],
+      select: { city: true },
+      orderBy: { city: 'asc' },
+    });
+    return rows.map((r) => r.city);
   }
 }

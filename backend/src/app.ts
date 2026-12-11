@@ -7,8 +7,10 @@ import { createContainer, type Container } from './container';
 import { NotFoundError } from './domain/errors';
 import { errorHandler } from './middleware/errorHandler';
 import { requestIdMiddleware } from './middleware/requestId';
+import { createAdminRouter } from './modules/admin/admin.routes';
 import { createAuthRouter } from './modules/auth/auth.routes';
 import { createBookingsRouter } from './modules/bookings/bookings.routes';
+import { createCategoriesRouter } from './modules/categories/categories.routes';
 import { createEventsRouter } from './modules/events/events.routes';
 import { logger } from './utils/logger';
 
@@ -48,11 +50,13 @@ export function createApp(options: CreateAppOptions = {}) {
   });
 
   app.use('/api/auth', createAuthRouter(container.authController, authRateLimitMax));
+  app.use('/api/categories', createCategoriesRouter(container.categoriesController));
   app.use(
     '/api/events',
     createEventsRouter(container.eventsController, container.bookingsController),
   );
   app.use('/api/bookings', createBookingsRouter(container.bookingsController));
+  app.use('/api/admin', createAdminRouter(container.adminController));
 
   app.use((_req, _res, next) => {
     next(new NotFoundError('Endpoint not found', 'NOT_FOUND'));

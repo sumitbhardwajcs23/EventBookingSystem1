@@ -90,6 +90,10 @@ class InMemoryEventRepository implements EventRepository {
   async search(): Promise<EventSearchResult> {
     return { items: [], total: 0 };
   }
+
+  async listCities(): Promise<string[]> {
+    return [];
+  }
 }
 
 describe('EventService', () => {
@@ -117,11 +121,12 @@ describe('EventService', () => {
       totalSeats: 200,
     });
 
-    expect(created).toEqual({
+    expect(created).toMatchObject({
       id: expect.any(String),
       eventCode: 'CON-2027-001',
       name: 'Indie Rock Night',
       venue: 'JLN Stadium, Delhi',
+      city: 'Delhi',
       category: 'concert',
       eventDate: futureDate.toISOString(),
       ticketPrice: 1499.5,

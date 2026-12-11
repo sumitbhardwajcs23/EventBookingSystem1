@@ -14,36 +14,64 @@ function isValidRole(role: unknown): role is UserRole {
   return role === 'USER' || role === 'ADMIN';
 }
 
-export function authenticate(req: Request, _res: Response, next: NextFunction): void {
+function parseBearerToken(req: Request): string | null {
   const header = req.header('authorization');
-  if (!header || !header.startsWith('Bearer ')) {
-    next(new UnauthorizedError('Missing or malformed authorization token.', 'UNAUTHENTICATED'));
-    return;
+  if (!header) {
+    return null;
   }
-
+  if (!header.startsWith('Bearer ')) {
+    throw new UnauthorizedError('Missing or malformed authorization token.', 'UNAUTHENTICATED');
+  }
   const token = header.slice('Bearer '.length).trim();
   if (!token) {
-    next(new UnauthorizedError('Missing or malformed authorization token.', 'UNAUTHENTICATED'));
-    return;
+    throw new UnauthorizedError('Missing or malformed authorization token.', 'UNAUTHENTICATED');
   }
+  return token;
+}
 
+function verifyToken(token: string): AuthenticatedUser {
   try {
     const payload = jwt.verify(token, config.JWT_SECRET, {
       algorithms: ['HS256'],
     }) as jwt.JwtPayload;
 
     if (typeof payload.sub !== 'string' || !isValidRole(payload.role)) {
-      next(new UnauthorizedError('Invalid authentication token.', 'UNAUTHENTICATED'));
-      return;
+      throw new UnauthorizedError('Invalid authentication token.', 'UNAUTHENTICATED');
     }
 
-    req.user = {
+    return {
       userId: payload.sub,
       role: payload.role,
     };
+  } catch (err) {
+    if (err instanceof UnauthorizedError) throw err;
+    throw new UnauthorizedError('Invalid or expired authentication token.', 'UNAUTHENTICATED');
+  }
+}
+
+export function authenticate(req: Request, _res: Response, next: NextFunction): void {
+  try {
+    const token = parseBearerToken(req);
+    if (!token) {
+      next(new UnauthorizedError('Missing or malformed authorization token.', 'UNAUTHENTICATED'));
+      return;
+    }
+    req.user = verifyToken(token);
     next();
-  } catch {
-    next(new UnauthorizedError('Invalid or expired authentication token.', 'UNAUTHENTICATED'));
+  } catch (err) {
+    next(err);
+  }
+}
+
+export function optionalAuthenticate(req: Request, _res: Response, next: NextFunction): void {
+  try {
+    const token = parseBearerToken(req);
+    if (token) {
+      req.user = verifyToken(token);
+    }
+    next();
+  } catch (err) {
+    next(err);
   }
 }
 

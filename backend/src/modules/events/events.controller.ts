@@ -25,8 +25,17 @@ export class EventsController {
     try {
       const result = await this.eventService.searchEvents(
         req.query as unknown as SearchEventsInput,
-        req.user!.role,
+        req.user?.role,
       );
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  cities = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const result = await this.eventService.listCities();
       res.status(200).json(result);
     } catch (err) {
       next(err);

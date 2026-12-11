@@ -23,4 +23,13 @@ export class AuthController {
       next(err);
     }
   };
+
+  me = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const result = await this.authService.getProfile(req.user!.userId);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  };
 }

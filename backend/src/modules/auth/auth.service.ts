@@ -1,6 +1,6 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
-import { ConflictError, UnauthorizedError } from '../../domain/errors';
+import { ConflictError, NotFoundError, UnauthorizedError } from '../../domain/errors';
 import type { UserRole } from '../../domain/types';
 import type { UserRecord, UserRepository } from './auth.repository';
 
@@ -103,5 +103,13 @@ export class AuthService {
       expiresIn: expiresInSeconds,
       user: toPublicUser(user),
     };
+  }
+
+  async getProfile(userId: string): Promise<{ user: PublicUser }> {
+    const user = await this.userRepository.findById(userId);
+    if (!user) {
+      throw new NotFoundError('User not found.', 'USER_NOT_FOUND');
+    }
+    return { user: toPublicUser(user) };
   }
 }

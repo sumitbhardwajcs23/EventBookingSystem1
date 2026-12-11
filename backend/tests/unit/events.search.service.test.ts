@@ -93,6 +93,10 @@ class InMemorySearchEventRepository implements EventRepository {
       total: sorted.length,
     };
   }
+
+  async listCities(): Promise<string[]> {
+    return [];
+  }
 }
 
 describe('EventService listing and search', () => {
@@ -108,8 +112,13 @@ describe('EventService listing and search', () => {
     await repo.create({
       eventCode: 'PAST-1',
       name: 'Past Rock',
+      description: '',
       venue: 'Delhi',
+      address: '',
+      city: 'Delhi',
       category: 'concert',
+      imageUrl: null,
+      isFeatured: false,
       eventDate: new Date('2026-12-01T10:00:00.000Z'),
       priceCents: 100000,
       totalSeats: 50,
@@ -119,8 +128,13 @@ describe('EventService listing and search', () => {
     const deleted = await repo.create({
       eventCode: 'DEL-1',
       name: 'Deleted Rock',
+      description: '',
       venue: 'Delhi',
+      address: '',
+      city: 'Delhi',
       category: 'concert',
+      imageUrl: null,
+      isFeatured: false,
       eventDate: new Date('2027-01-10T10:00:00.000Z'),
       priceCents: 100000,
       totalSeats: 50,
@@ -132,8 +146,13 @@ describe('EventService listing and search', () => {
     await repo.create({
       eventCode: 'CON-1',
       name: 'Indie Rock Night',
+      description: '',
       venue: 'JLN Stadium, Delhi',
+      address: '',
+      city: 'Delhi',
       category: 'concert',
+      imageUrl: null,
+      isFeatured: true,
       eventDate: new Date('2027-02-14T13:30:00.000Z'),
       priceCents: 149900,
       totalSeats: 200,
@@ -143,8 +162,13 @@ describe('EventService listing and search', () => {
     await repo.create({
       eventCode: 'CNF-1',
       name: 'DevSummit 2027',
+      description: '',
       venue: 'Bharat Mandapam, Delhi',
+      address: '',
+      city: 'Delhi',
       category: 'conference',
+      imageUrl: null,
+      isFeatured: true,
       eventDate: new Date('2027-01-20T09:00:00.000Z'),
       priceCents: 499900,
       totalSeats: 500,
@@ -154,8 +178,13 @@ describe('EventService listing and search', () => {
     await repo.create({
       eventCode: 'THR-1',
       name: 'The Last Act',
+      description: '',
       venue: 'Prithvi Theatre, Mumbai',
+      address: '',
+      city: 'Mumbai',
       category: 'theatre',
+      imageUrl: null,
+      isFeatured: false,
       eventDate: new Date('2027-03-05T19:00:00.000Z'),
       priceCents: 80000,
       totalSeats: 120,

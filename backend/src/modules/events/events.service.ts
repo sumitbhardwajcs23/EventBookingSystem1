@@ -3,9 +3,16 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
+  UnauthorizedError,
   ValidationError,
 } from '../../domain/errors';
-import type { EventCategory, PaginatedResult, UserRole } from '../../domain/types';
+import {
+  EVENT_CATEGORIES,
+  type EventCategory,
+  type PaginatedResult,
+  type UserRole,
+} from '../../domain/types';
+import type { CategoryRepository } from '../categories/categories.repository';
 import type {
   EventRecord,
   EventRepository,
@@ -18,8 +25,13 @@ export interface PublicEvent {
   id: string;
   eventCode: string;
   name: string;
+  description: string;
   venue: string;
+  address: string;
+  city: string;
   category: EventCategory;
+  imageUrl: string | null;
+  isFeatured: boolean;
   eventDate: string;
   ticketPrice: number;
   totalSeats: number;
@@ -29,8 +41,13 @@ export interface PublicEvent {
 export interface CreateEventInput {
   eventCode: string;
   name: string;
+  description?: string;
   venue: string;
+  address?: string;
+  city?: string;
   category: EventCategory;
+  imageUrl?: string | null;
+  isFeatured?: boolean;
   eventDate: Date;
   ticketPrice: number;
   totalSeats: number;
@@ -39,8 +56,13 @@ export interface CreateEventInput {
 export interface UpdateEventInput {
   eventCode?: string;
   name?: string;
+  description?: string;
   venue?: string;
+  address?: string;
+  city?: string;
   category?: EventCategory;
+  imageUrl?: string | null;
+  isFeatured?: boolean;
   eventDate?: Date;
   ticketPrice?: number;
   totalSeats?: number;
@@ -56,7 +78,9 @@ export interface SearchEventsInput extends ListEventsInput {
   q?: string;
   name?: string;
   venue?: string;
+  city?: string;
   category?: EventCategory;
+  featured?: boolean;
   dateFrom?: Date;
   dateTo?: Date;
   minPrice?: number;
@@ -69,8 +93,13 @@ export function toPublicEvent(event: EventRecord): PublicEvent {
     id: event.id,
     eventCode: event.eventCode,
     name: event.name,
+    description: event.description,
     venue: event.venue,
+    address: event.address,
+    city: event.city,
     category: event.category,
+    imageUrl: event.imageUrl,
+    isFeatured: event.isFeatured,
     eventDate: event.eventDate.toISOString(),
     ticketPrice: Number((event.priceCents / 100).toFixed(2)),
     totalSeats: event.totalSeats,
@@ -82,10 +111,19 @@ function toPriceCents(ticketPrice: number): number {
   return Math.round(ticketPrice * 100);
 }
 
+function inferCityFromVenue(venue: string): string {
+  const parts = venue.split(',');
+  if (parts.length >= 2) {
+    return parts[parts.length - 1]!.trim();
+  }
+  return '';
+}
+
 export class EventService {
   constructor(
     private readonly eventRepository: EventRepository,
     private readonly clock: Clock,
+    private readonly categoryRepository?: CategoryRepository,
   ) {}
 
   private ensureFutureDate(eventDate: Date): void {
@@ -106,17 +144,45 @@ export class EventService {
     }
   }
 
+  private async ensureValidCategory(category: string): Promise<string> {
+    const normalized = category.trim().toLowerCase();
+    if (this.categoryRepository) {
+      const cat = await this.categoryRepository.findBySlug(normalized);
+      if (!cat || !cat.isActive) {
+        throw new ValidationError('Invalid or inactive category.', [
+          { field: 'category', message: 'Category is not an active event category' },
+        ]);
+      }
+      return normalized;
+    }
+
+    if (!(EVENT_CATEGORIES as readonly string[]).includes(normalized)) {
+      throw new ValidationError('Invalid category.', [
+        { field: 'category', message: `Category must be one of: ${EVENT_CATEGORIES.join(', ')}` },
+      ]);
+    }
+    return normalized;
+  }
+
   async createEvent(adminId: string, input: CreateEventInput): Promise<PublicEvent> {
     this.ensureFutureDate(input.eventDate);
 
     const eventCode = input.eventCode.trim();
     await this.ensureUniqueEventCode(eventCode);
+    const category = await this.ensureValidCategory(input.category);
+    const venue = input.venue.trim();
+    const city = input.city?.trim() || inferCityFromVenue(venue);
 
     const created = await this.eventRepository.create({
       eventCode,
       name: input.name.trim(),
-      venue: input.venue.trim(),
-      category: input.category,
+      description: input.description?.trim() ?? '',
+      venue,
+      address: input.address?.trim() ?? '',
+      city,
+      category,
+      imageUrl: input.imageUrl ?? null,
+      isFeatured: Boolean(input.isFeatured),
       eventDate: input.eventDate,
       priceCents: toPriceCents(input.ticketPrice),
       totalSeats: input.totalSeats,
@@ -163,8 +229,15 @@ export class EventService {
     const repoInput: UpdateEventRepoInput = {};
     if (normalizedCode !== undefined) repoInput.eventCode = normalizedCode;
     if (input.name !== undefined) repoInput.name = input.name.trim();
+    if (input.description !== undefined) repoInput.description = input.description.trim();
     if (input.venue !== undefined) repoInput.venue = input.venue.trim();
-    if (input.category !== undefined) repoInput.category = input.category;
+    if (input.address !== undefined) repoInput.address = input.address.trim();
+    if (input.city !== undefined) repoInput.city = input.city.trim();
+    if (input.category !== undefined) {
+      repoInput.category = await this.ensureValidCategory(input.category);
+    }
+    if (input.imageUrl !== undefined) repoInput.imageUrl = input.imageUrl;
+    if (input.isFeatured !== undefined) repoInput.isFeatured = input.isFeatured;
     if (input.eventDate !== undefined) repoInput.eventDate = input.eventDate;
     if (input.ticketPrice !== undefined) repoInput.priceCents = toPriceCents(input.ticketPrice);
     if (input.totalSeats !== undefined) repoInput.totalSeats = input.totalSeats;
@@ -211,18 +284,28 @@ export class EventService {
 
   async searchEvents(
     input: SearchEventsInput,
-    callerRole: UserRole,
+    callerRole?: UserRole,
   ): Promise<PaginatedResult<PublicEvent>> {
     return this.executeSearch(input, callerRole);
   }
 
+  async listCities(): Promise<{ cities: string[] }> {
+    const cities = await this.eventRepository.listCities(this.clock.now());
+    return { cities };
+  }
+
   private async executeSearch(
     input: SearchEventsInput,
-    callerRole: UserRole,
+    callerRole?: UserRole,
   ): Promise<PaginatedResult<PublicEvent>> {
     const includePast = Boolean(input.includePast);
-    if (includePast && callerRole !== 'ADMIN') {
-      throw new ForbiddenError('Only admins can include past events.', 'FORBIDDEN');
+    if (includePast) {
+      if (!callerRole) {
+        throw new UnauthorizedError('Authentication required.', 'UNAUTHENTICATED');
+      }
+      if (callerRole !== 'ADMIN') {
+        throw new ForbiddenError('Only admins can include past events.', 'FORBIDDEN');
+      }
     }
 
     if (input.dateFrom && input.dateTo && input.dateFrom.getTime() > input.dateTo.getTime()) {
@@ -254,7 +337,9 @@ export class EventService {
       ...(input.q ? { q: input.q.trim() } : {}),
       ...(input.name ? { name: input.name.trim() } : {}),
       ...(input.venue ? { venue: input.venue.trim() } : {}),
+      ...(input.city ? { city: input.city.trim() } : {}),
       ...(input.category ? { category: input.category } : {}),
+      ...(input.featured ? { featured: true } : {}),
       ...(input.dateFrom ? { dateFrom: input.dateFrom } : {}),
       ...(input.dateTo ? { dateTo: input.dateTo } : {}),
       ...(input.minPrice !== undefined ? { minPriceCents: toPriceCents(input.minPrice) } : {}),

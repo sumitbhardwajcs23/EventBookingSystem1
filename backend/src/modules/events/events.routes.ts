@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticate, requireRole } from '../../middleware/auth';
+import { authenticate, optionalAuthenticate, requireRole } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import type { BookingsController } from '../bookings/bookings.controller';
 import { bookTicketsBodySchema } from '../bookings/bookings.schema';
@@ -19,14 +19,21 @@ export function createEventsRouter(
 ): Router {
   const router = Router();
 
-  router.use(authenticate);
-
+  // Public browsing routes (guests can explore events without logging in)
   router.get('/', validate({ query: listEventsQuerySchema }), controller.list);
-  router.get('/search', validate({ query: searchEventsQuerySchema }), controller.search);
+  router.get(
+    '/search',
+    optionalAuthenticate,
+    validate({ query: searchEventsQuerySchema }),
+    controller.search,
+  );
+  router.get('/cities', controller.cities);
   router.get('/:id', validate({ params: eventIdParamsSchema }), controller.getById);
 
+  // Admin event management routes
   router.post(
     '/',
+    authenticate,
     requireRole('ADMIN'),
     validate({ body: createEventBodySchema }),
     controller.create,
@@ -34,6 +41,7 @@ export function createEventsRouter(
 
   router.put(
     '/:id',
+    authenticate,
     requireRole('ADMIN'),
     validate({ params: eventIdParamsSchema, body: updateEventBodySchema }),
     controller.update,
@@ -41,6 +49,7 @@ export function createEventsRouter(
 
   router.delete(
     '/:id',
+    authenticate,
     requireRole('ADMIN'),
     validate({ params: eventIdParamsSchema }),
     controller.remove,
@@ -48,6 +57,7 @@ export function createEventsRouter(
 
   router.post(
     '/:id/add-seats',
+    authenticate,
     requireRole('ADMIN'),
     validate({
       params: eventIdParamsSchema,
@@ -57,9 +67,11 @@ export function createEventsRouter(
     controller.addSeats,
   );
 
+  // Authenticated booking route
   if (bookingsController) {
     router.post(
       '/:id/book',
+      authenticate,
       validate({
         params: eventIdParamsSchema,
         body: bookTicketsBodySchema,
