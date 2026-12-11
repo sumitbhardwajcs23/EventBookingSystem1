@@ -232,8 +232,8 @@ npm run build
 
 **Observed Frontend Test Results** (`npm test -- --run`):
 
-- **Test Files**: `6 passed, 6 total` (`auth.test.tsx`, `events-and-bookings.test.tsx`, `admin.test.tsx`, `polish.test.tsx`, `stagepass-journeys.test.tsx`, `stagepass-master.test.tsx`)
-- **Tests**: `26 passed, 26 total`
+- **Test Files**: `7 passed, 7 total` (`auth.test.tsx`, `events-and-bookings.test.tsx`, `admin.test.tsx`, `polish.test.tsx`, `stagepass-journeys.test.tsx`, `stagepass-master.test.tsx`, `qa-bugfixes.test.tsx`)
+- **Tests**: `34 passed, 34 total`
 - **Lint / Typecheck / Build**: `0` ESLint errors, `tsc --noEmit` & `vite build` pass.
 
 ---
