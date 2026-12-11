@@ -18,7 +18,20 @@ describe('StagePass public browsing, profile, categories, and admin APIs', () =>
     await resetDatabase(prisma);
     await prisma.eventCategoryConfig.deleteMany({
       where: {
-        slug: { notIn: ['concert', 'sports', 'theatre', 'conference', 'movies', 'arts', 'others'] },
+        slug: {
+          notIn: [
+            'concert',
+            'sports',
+            'theatre',
+            'comedy',
+            'conference',
+            'festivals',
+            'workshops',
+            'arts',
+            'movies',
+            'others',
+          ],
+        },
       },
     });
     admin = await createTestActor(prisma, {
