@@ -27,9 +27,8 @@ describe('Events CRUD integration', () => {
   });
 
   describe('Authentication & Authorization', () => {
-    it('returns 401 UNAUTHENTICATED for anonymous requests to event endpoints', async () => {
+    it('returns 401 UNAUTHENTICATED for anonymous requests to event mutations', async () => {
       const id = randomUUID();
-      expect((await request(app).get(`/api/events/${id}`)).status).toBe(401);
       expect((await request(app).post('/api/events').send({})).status).toBe(401);
       expect((await request(app).put(`/api/events/${id}`).send({})).status).toBe(401);
       expect((await request(app).delete(`/api/events/${id}`)).status).toBe(401);

@@ -1,7 +1,17 @@
 export type UserRole = 'USER' | 'ADMIN';
 
-export const EVENT_CATEGORIES = ['concert', 'conference', 'sports', 'theatre'] as const;
-export type EventCategory = (typeof EVENT_CATEGORIES)[number];
+export const EVENT_CATEGORIES = [
+  'concert',
+  'sports',
+  'theatre',
+  'conference',
+  'movies',
+  'arts',
+  'others',
+] as const;
+
+export type DefaultEventCategory = (typeof EVENT_CATEGORIES)[number];
+export type EventCategory = string;
 
 export type BookingStatus = 'confirmed' | 'cancelled';
 
