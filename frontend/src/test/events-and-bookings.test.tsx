@@ -159,6 +159,6 @@ describe('Event discovery, filters, booking modal, and My Bookings', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    expect(await screen.findByText(/cancelled/i)).toBeInTheDocument();
+    expect(await screen.findByText('cancelled')).toBeInTheDocument();
   });
 });
