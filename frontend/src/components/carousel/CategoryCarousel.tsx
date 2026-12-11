@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useCity } from '../../context/CityContext';
 import type { CategoryItem } from '../../types/api';
 import { getCategoryMeta } from '../../utils/format';
 
@@ -60,6 +61,7 @@ export function CategoryCarousel({
   activeCategory = '',
   onSelectCategory,
 }: CategoryCarouselProps) {
+  const { selectedCity } = useCity();
   const navigate = useNavigate();
   const trackRef = useRef<HTMLDivElement>(null);
   const items =
@@ -70,7 +72,10 @@ export function CategoryCarousel({
       onSelectCategory(activeCategory === slug ? '' : slug);
       return;
     }
-    navigate(`/events?category=${encodeURIComponent(slug)}`);
+    const params = new URLSearchParams();
+    params.set('category', slug);
+    if (selectedCity) params.set('city', selectedCity);
+    navigate(`/events?${params.toString()}`);
   };
 
   const scrollTrack = (dir: 'left' | 'right') => {

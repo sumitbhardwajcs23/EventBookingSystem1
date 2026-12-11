@@ -1,21 +1,26 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   Activity,
+  ArrowRight,
   Headphones,
   Mail,
   MapPin,
+  RotateCcw,
+  Search,
   ShieldCheck,
   Sparkles,
   Tag,
   TicketCheck,
 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getApiErrorMessage } from '../api/client';
 import { fetchCategories, fetchEventCities, fetchEvents } from '../api/events';
 import { subscribeNewsletterApi } from '../api/newsletter';
 import { fetchPromotions } from '../api/promotions';
+import { EmptyState } from '../components/EmptyState';
 import { SearchBar } from '../components/SearchBar';
+import { EventGridSkeleton } from '../components/Skeleton';
 import { CategoryCarousel } from '../components/carousel/CategoryCarousel';
 import { EventCarousel } from '../components/carousel/EventCarousel';
 import { FeaturedEventCarousel } from '../components/carousel/FeaturedEventCarousel';
@@ -24,14 +29,22 @@ import { useAuth } from '../context/AuthContext';
 import { useCity } from '../context/CityContext';
 import { BookingModal } from '../features/events/BookingModal';
 import { EventCard } from '../features/events/EventCard';
-import type { EventItem } from '../types/api';
+import type { EventCategory, EventItem } from '../types/api';
 
 export function HomePage() {
   const { isAuthenticated } = useAuth();
-  const { selectedCity } = useCity();
+  const { selectedCity, setSelectedCity } = useCity();
   const navigate = useNavigate();
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
   const [nearCity, setNearCity] = useState(selectedCity);
+  const prevSelectedCityRef = useRef(selectedCity);
+  const [homeFilters, setHomeFilters] = useState<{
+    q: string;
+    dateFrom: string;
+    category: string;
+  }>({ q: '', dateFrom: '', category: '' });
+  const [debouncedQ, setDebouncedQ] = useState('');
+  const [searchBarResetKey, setSearchBarResetKey] = useState(0);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterFeedback, setNewsletterFeedback] = useState<{
     type: 'success' | 'error';
@@ -44,14 +57,28 @@ export function HomePage() {
   });
 
   useEffect(() => {
-    if (selectedCity && selectedCity !== nearCity) {
-      setNearCity(selectedCity);
+    if (!homeFilters.q) {
+      setDebouncedQ('');
+      return;
+    }
+    const timer = window.setTimeout(() => setDebouncedQ(homeFilters.q), 250);
+    return () => window.clearTimeout(timer);
+  }, [homeFilters.q]);
+
+  useEffect(() => {
+    if (selectedCity !== prevSelectedCityRef.current) {
+      prevSelectedCityRef.current = selectedCity;
+      if (selectedCity) {
+        setNearCity(selectedCity);
+      }
       return;
     }
     if (!nearCity && citiesQuery.data && citiesQuery.data.length > 0) {
       setNearCity(citiesQuery.data[0]!);
     }
   }, [citiesQuery.data, nearCity, selectedCity]);
+
+  const activeCity = selectedCity || undefined;
 
   const categoriesQuery = useQuery({
     queryKey: ['categories'],
@@ -63,35 +90,79 @@ export function HomePage() {
     queryFn: () => fetchEvents({ featured: true, page: 1, limit: 6, sort: 'date' }),
   });
 
+  const hasActiveHomeFilter = Boolean(
+    selectedCity || debouncedQ || homeFilters.dateFrom || homeFilters.category,
+  );
+
+  const filteredHomeQuery = useQuery({
+    queryKey: [
+      'events',
+      'home-filtered',
+      selectedCity,
+      debouncedQ,
+      homeFilters.dateFrom,
+      homeFilters.category,
+    ],
+    queryFn: () =>
+      fetchEvents({
+        q: debouncedQ || undefined,
+        dateFrom: homeFilters.dateFrom
+          ? new Date(`${homeFilters.dateFrom}T00:00:00`).toISOString()
+          : undefined,
+        city: activeCity,
+        category: (homeFilters.category as EventCategory) || undefined,
+        sort: 'date',
+        page: 1,
+        limit: 12,
+      }),
+    enabled: hasActiveHomeFilter,
+  });
+
   const trendingQuery = useQuery({
-    queryKey: ['events', 'trending'],
-    queryFn: () => fetchEvents({ sort: 'trending', page: 1, limit: 8 }),
+    queryKey: ['events', 'trending', selectedCity],
+    queryFn: () => fetchEvents({ sort: 'trending', city: activeCity, page: 1, limit: 8 }),
   });
 
   const upcomingQuery = useQuery({
-    queryKey: ['events', 'upcoming-bookable'],
-    queryFn: () => fetchEvents({ availableOnly: true, sort: 'date', page: 1, limit: 8 }),
+    queryKey: ['events', 'upcoming-bookable', selectedCity],
+    queryFn: () =>
+      fetchEvents({ availableOnly: true, city: activeCity, sort: 'date', page: 1, limit: 8 }),
   });
 
   const musicQuery = useQuery({
-    queryKey: ['events', 'home-concert'],
-    queryFn: () => fetchEvents({ category: 'concert', sort: 'date', page: 1, limit: 12 }),
+    queryKey: ['events', 'home-concert', selectedCity],
+    queryFn: () =>
+      fetchEvents({ category: 'concert', city: activeCity, sort: 'date', page: 1, limit: 12 }),
   });
 
   const sportsQuery = useQuery({
-    queryKey: ['events', 'home-sports'],
-    queryFn: () => fetchEvents({ category: 'sports', sort: 'date', page: 1, limit: 8 }),
+    queryKey: ['events', 'home-sports', selectedCity],
+    queryFn: () =>
+      fetchEvents({ category: 'sports', city: activeCity, sort: 'date', page: 1, limit: 8 }),
   });
 
   const entertainmentQuery = useQuery({
-    queryKey: ['events', 'home-theatre-comedy'],
-    queryFn: () => fetchEvents({ categories: 'theatre,comedy', sort: 'date', page: 1, limit: 8 }),
+    queryKey: ['events', 'home-theatre-comedy', selectedCity],
+    queryFn: () =>
+      fetchEvents({
+        categories: 'theatre,comedy',
+        city: activeCity,
+        sort: 'date',
+        page: 1,
+        limit: 8,
+      }),
   });
 
   const learnQuery = useQuery({
-    queryKey: ['events', 'home-learn-grow'],
+    queryKey: ['events', 'home-learn-grow', selectedCity],
     queryFn: () =>
-      fetchEvents({ categories: 'conference,workshops', sort: 'date', page: 1, limit: 8 }),
+      fetchEvents({
+        categories: 'conference,workshops',
+        city: activeCity,
+        sort: 'date',
+        page: 1,
+        limit: 8,
+      }),
   });
 
   const nearCityQuery = useQuery({
@@ -147,6 +218,29 @@ export function HomePage() {
 
   const cities = citiesQuery.data ?? [];
 
+  const clearAllHomeFilters = () => {
+    setSelectedCity('');
+    setHomeFilters({ q: '', dateFrom: '', category: '' });
+    setDebouncedQ('');
+    setSearchBarResetKey((prev) => prev + 1);
+  };
+
+  const withCityParam = (path: string) => {
+    if (!selectedCity) return path;
+    const sep = path.includes('?') ? '&' : '?';
+    return `${path}${sep}city=${encodeURIComponent(selectedCity)}`;
+  };
+
+  const buildExploreFilteredUrl = () => {
+    const params = new URLSearchParams();
+    if (debouncedQ) params.set('q', debouncedQ);
+    if (homeFilters.dateFrom) params.set('dateFrom', homeFilters.dateFrom);
+    if (selectedCity) params.set('city', selectedCity);
+    if (homeFilters.category) params.set('category', homeFilters.category);
+    const qs = params.toString();
+    return qs ? `/events?${qs}` : '/events';
+  };
+
   return (
     <div className="bg-slate-50/70 pb-14 dark:bg-slate-950">
       {/* Section 2: Interactive Hero Carousel */}
@@ -158,68 +252,155 @@ export function HomePage() {
 
       {/* Section 3: Advanced Event Search */}
       <section aria-label="Advanced event search" className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
-        <SearchBar cities={cities} categories={categoriesQuery.data} />
+        <SearchBar
+          key={searchBarResetKey}
+          cities={cities}
+          categories={categoriesQuery.data}
+          onLiveChange={(next) =>
+            setHomeFilters({ q: next.q, dateFrom: next.dateFrom, category: next.category })
+          }
+        />
       </section>
+
+      {hasActiveHomeFilter && (
+        <section
+          aria-label="Filtered events results"
+          className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8"
+        >
+          <div className="rounded-3xl border border-primary-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-extrabold tracking-tight text-primary-900 dark:text-white sm:text-2xl">
+                  {selectedCity ? `Filtered Events in ${selectedCity}` : 'Filtered Events'}
+                </h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                  {filteredHomeQuery.isLoading
+                    ? 'Updating matching events...'
+                    : `Showing ${filteredHomeQuery.data?.total ?? 0} matching upcoming event(s)`}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={clearAllHomeFilters}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Clear All Filters
+                </button>
+                <Link
+                  to={buildExploreFilteredUrl()}
+                  className="inline-flex items-center gap-1 rounded-xl bg-primary-600 px-4 py-2 text-xs font-semibold text-white hover:bg-primary-700"
+                >
+                  <span>View in Explore Events</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+
+            <div className="mt-5">
+              {filteredHomeQuery.isLoading ? (
+                <EventGridSkeleton />
+              ) : (filteredHomeQuery.data?.data ?? []).length === 0 ? (
+                <EmptyState
+                  icon={<Search className="h-5 w-5" />}
+                  title="No matching events found"
+                  description="Try clearing a filter or choosing All Cities to explore more events."
+                  action={
+                    <button
+                      type="button"
+                      onClick={clearAllHomeFilters}
+                      className="rounded-xl bg-primary-600 px-4 py-2 text-xs font-semibold text-white hover:bg-primary-700"
+                    >
+                      Reset Homepage Filters
+                    </button>
+                  }
+                />
+              ) : (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  {(filteredHomeQuery.data?.data ?? []).map((event) => (
+                    <EventCard key={event.id} event={event} compact onBook={handleBookClick} />
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Section 4: Browse by Category */}
       <CategoryCarousel categories={categoriesQuery.data} />
 
       {/* Section 5: Trending Events Carousel */}
-      <FeaturedEventCarousel
-        events={trendingQuery.data?.data ?? []}
-        isLoading={trendingQuery.isLoading}
-        onBook={handleBookClick}
-      />
+      {(!selectedCity || trendingQuery.isLoading || (trendingQuery.data?.data.length ?? 0) > 0) && (
+        <FeaturedEventCarousel
+          events={trendingQuery.data?.data ?? []}
+          isLoading={trendingQuery.isLoading}
+          onBook={handleBookClick}
+        />
+      )}
 
       {/* Section 6: Upcoming Events Carousel */}
-      <EventCarousel
-        title="Upcoming Events"
-        subtitle="Plan your next unforgettable experience."
-        events={upcomingQuery.data?.data ?? []}
-        viewAllTo="/events?availableOnly=true"
-        isLoading={upcomingQuery.isLoading}
-        onBook={handleBookClick}
-      />
+      {(!selectedCity || upcomingQuery.isLoading || (upcomingQuery.data?.data.length ?? 0) > 0) && (
+        <EventCarousel
+          title="Upcoming Events"
+          subtitle="Plan your next unforgettable experience."
+          events={upcomingQuery.data?.data ?? []}
+          viewAllTo={withCityParam('/events?availableOnly=true')}
+          isLoading={upcomingQuery.isLoading}
+          onBook={handleBookClick}
+        />
+      )}
 
       {/* Section 7: Live Music & Concerts Carousel */}
-      <EventCarousel
-        title="Live Music & Concerts"
-        subtitle="Rock arenas, EDM nights, Sufi sessions, indie & live bands."
-        events={musicQuery.data?.data ?? []}
-        viewAllTo="/events?category=concert"
-        isLoading={musicQuery.isLoading}
-        onBook={handleBookClick}
-      />
+      {(!selectedCity || musicQuery.isLoading || (musicQuery.data?.data.length ?? 0) > 0) && (
+        <EventCarousel
+          title="Live Music & Concerts"
+          subtitle="Rock arenas, EDM nights, Sufi sessions, indie & live bands."
+          events={musicQuery.data?.data ?? []}
+          viewAllTo={withCityParam('/events?category=concert')}
+          isLoading={musicQuery.isLoading}
+          onBook={handleBookClick}
+        />
+      )}
 
       {/* Section 8: Sports & Stadium Experiences */}
-      <EventCarousel
-        title="Sports & Stadium Experiences"
-        subtitle="International cricket, football derbies, badminton, basketball & more."
-        events={sportsQuery.data?.data ?? []}
-        viewAllTo="/events?category=sports"
-        isLoading={sportsQuery.isLoading}
-        onBook={handleBookClick}
-      />
+      {(!selectedCity || sportsQuery.isLoading || (sportsQuery.data?.data.length ?? 0) > 0) && (
+        <EventCarousel
+          title="Sports & Stadium Experiences"
+          subtitle="International cricket, football derbies, badminton, basketball & more."
+          events={sportsQuery.data?.data ?? []}
+          viewAllTo={withCityParam('/events?category=sports')}
+          isLoading={sportsQuery.isLoading}
+          onBook={handleBookClick}
+        />
+      )}
 
       {/* Section 9: Theatre, Comedy & Entertainment */}
-      <EventCarousel
-        title="Theatre, Comedy & Entertainment"
-        subtitle="Stand-up specials, contemporary plays, musicals & live drama."
-        events={entertainmentQuery.data?.data ?? []}
-        viewAllTo="/events?category=theatre"
-        isLoading={entertainmentQuery.isLoading}
-        onBook={handleBookClick}
-      />
+      {(!selectedCity ||
+        entertainmentQuery.isLoading ||
+        (entertainmentQuery.data?.data.length ?? 0) > 0) && (
+        <EventCarousel
+          title="Theatre, Comedy & Entertainment"
+          subtitle="Stand-up specials, contemporary plays, musicals & live drama."
+          events={entertainmentQuery.data?.data ?? []}
+          viewAllTo={withCityParam('/events?category=theatre')}
+          isLoading={entertainmentQuery.isLoading}
+          onBook={handleBookClick}
+        />
+      )}
 
       {/* Section 10: Conferences & Workshops */}
-      <EventCarousel
-        title="Learn, Connect & Grow"
-        subtitle="Technology summits, founder conclaves, developer meetups & workshops."
-        events={learnQuery.data?.data ?? []}
-        viewAllTo="/events?category=conference"
-        isLoading={learnQuery.isLoading}
-        onBook={handleBookClick}
-      />
+      {(!selectedCity || learnQuery.isLoading || (learnQuery.data?.data.length ?? 0) > 0) && (
+        <EventCarousel
+          title="Learn, Connect & Grow"
+          subtitle="Technology summits, founder conclaves, developer meetups & workshops."
+          events={learnQuery.data?.data ?? []}
+          viewAllTo={withCityParam('/events?category=conference')}
+          isLoading={learnQuery.isLoading}
+          onBook={handleBookClick}
+        />
+      )}
 
       {/* Section 11: Discover Events Near You (Manual City Choice) */}
       <section

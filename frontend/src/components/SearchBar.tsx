@@ -1,5 +1,5 @@
 import { Calendar, Layers, MapPin, RotateCcw, Search } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCity } from '../context/CityContext';
 import type { CategoryItem } from '../types/api';
@@ -11,6 +11,7 @@ interface SearchBarProps {
   initialDate?: string;
   initialCity?: string;
   initialCategory?: string;
+  onLiveChange?: (params: { q: string; dateFrom: string; city: string; category: string }) => void;
   onSearch?: (params: { q: string; dateFrom: string; city: string; category: string }) => void;
 }
 
@@ -32,6 +33,7 @@ export function SearchBar({
   initialDate = '',
   initialCity = '',
   initialCategory = '',
+  onLiveChange,
   onSearch,
 }: SearchBarProps) {
   const { selectedCity, setSelectedCity } = useCity();
@@ -40,12 +42,23 @@ export function SearchBar({
   const [city, setCity] = useState(initialCity || selectedCity);
   const [category, setCategory] = useState(initialCategory);
   const navigate = useNavigate();
+  const prevSelectedCityRef = useRef(selectedCity);
 
   useEffect(() => {
-    if (!initialCity && selectedCity !== city) {
+    if (!initialCity && selectedCity !== prevSelectedCityRef.current) {
+      prevSelectedCityRef.current = selectedCity;
       setCity(selectedCity);
     }
-  }, [selectedCity, initialCity, city]);
+  }, [selectedCity, initialCity]);
+
+  const emitChange = (next: { q: string; dateFrom: string; city: string; category: string }) => {
+    onLiveChange?.({
+      q: next.q.trim(),
+      dateFrom: next.dateFrom,
+      city: next.city,
+      category: next.category,
+    });
+  };
 
   const catOptions = categories && categories.length > 0 ? categories : DEFAULT_CATEGORIES;
 
@@ -70,6 +83,7 @@ export function SearchBar({
     setCity('');
     setSelectedCity('');
     setCategory('');
+    emitChange({ q: '', dateFrom: '', city: '', category: '' });
   };
 
   const hasValues = Boolean(q || dateFrom || city || category);
@@ -89,7 +103,11 @@ export function SearchBar({
           id="hero-search-q"
           type="search"
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => {
+            const nextQ = e.target.value;
+            setQ(nextQ);
+            emitChange({ q: nextQ, dateFrom, city, category });
+          }}
           placeholder="Search events, artists, organizers, or venues..."
           className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white"
         />
@@ -105,8 +123,10 @@ export function SearchBar({
           aria-label="All Cities"
           value={city}
           onChange={(e) => {
-            setCity(e.target.value);
-            setSelectedCity(e.target.value);
+            const nextCity = e.target.value;
+            setCity(nextCity);
+            setSelectedCity(nextCity);
+            emitChange({ q, dateFrom, city: nextCity, category });
           }}
           className="w-full bg-transparent text-sm text-slate-700 focus:outline-none dark:bg-slate-900 dark:text-slate-200"
         >
@@ -129,7 +149,11 @@ export function SearchBar({
           type="date"
           aria-label="Select Date"
           value={dateFrom}
-          onChange={(e) => setDateFrom(e.target.value)}
+          onChange={(e) => {
+            const nextDate = e.target.value;
+            setDateFrom(nextDate);
+            emitChange({ q, dateFrom: nextDate, city, category });
+          }}
           className="w-full bg-transparent text-sm text-slate-700 focus:outline-none dark:text-slate-200"
         />
       </div>
@@ -143,7 +167,11 @@ export function SearchBar({
           id="hero-search-category"
           aria-label="Select Category"
           value={category}
-          onChange={(e) => setCategory(e.target.value)}
+          onChange={(e) => {
+            const nextCategory = e.target.value;
+            setCategory(nextCategory);
+            emitChange({ q, dateFrom, city, category: nextCategory });
+          }}
           className="w-full bg-transparent text-sm text-slate-700 focus:outline-none dark:bg-slate-900 dark:text-slate-200"
         >
           <option value="">All Categories</option>
