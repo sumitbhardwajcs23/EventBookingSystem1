@@ -5,6 +5,7 @@ export interface FilterState {
   q: string;
   category: EventCategory | '';
   city: string;
+  availableOnly: boolean;
   dateFrom: string;
   dateTo: string;
   minPrice: string;
@@ -24,13 +25,14 @@ interface FilterPanelProps {
 }
 
 const DEFAULT_CAT_OPTIONS = [
-  { slug: 'concert', name: 'Concerts' },
+  { slug: 'concert', name: 'Music & Concerts' },
   { slug: 'sports', name: 'Sports' },
   { slug: 'theatre', name: 'Theatre' },
+  { slug: 'comedy', name: 'Comedy' },
   { slug: 'conference', name: 'Conferences' },
-  { slug: 'movies', name: 'Movies & Shows' },
+  { slug: 'festivals', name: 'Festivals' },
+  { slug: 'workshops', name: 'Workshops' },
   { slug: 'arts', name: 'Arts & Culture' },
-  { slug: 'others', name: 'Others' },
 ];
 
 export function FilterPanel({
@@ -129,6 +131,7 @@ export function FilterPanel({
             <option value="-date">Date: Latest</option>
             <option value="price">Price: Low to High</option>
             <option value="-price">Price: High to Low</option>
+            <option value="trending">Popularity: Trending</option>
           </select>
         </div>
 
@@ -145,7 +148,7 @@ export function FilterPanel({
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
         <div>
           <label
             htmlFor="filter-date-from"
@@ -212,6 +215,18 @@ export function FilterPanel({
             onChange={(e) => onFilterChange({ maxPrice: e.target.value })}
             className={inputClass}
           />
+        </div>
+
+        <div className="col-span-2 flex items-end pb-1 sm:col-span-1">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">
+            <input
+              type="checkbox"
+              checked={filters.availableOnly}
+              onChange={(e) => onFilterChange({ availableOnly: e.target.checked })}
+              className="h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500"
+            />
+            <span>Available tickets only</span>
+          </label>
         </div>
       </div>
     </section>

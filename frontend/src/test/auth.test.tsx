@@ -8,7 +8,7 @@ describe('Authentication, persistence, and route guards', () => {
     window.history.pushState({}, '', '/');
     render(<App />);
     expect(
-      await screen.findByRole('heading', { name: /book tickets\.\s*live the experience\./i }),
+      await screen.findByRole('heading', { name: /discover events\. book tickets\. make memories\./i }),
     ).toBeInTheDocument();
 
     window.history.pushState({}, '', '/my-bookings');

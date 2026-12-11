@@ -9,13 +9,14 @@ import { useToast } from '../../context/ToastContext';
 import type { CategoryItem, EventItem } from '../../types/api';
 
 const DEFAULT_CATEGORY_OPTIONS: CategoryItem[] = [
-  { slug: 'concert', name: 'Concerts', isActive: true, sortOrder: 1 },
+  { slug: 'concert', name: 'Music & Concerts', isActive: true, sortOrder: 1 },
   { slug: 'sports', name: 'Sports', isActive: true, sortOrder: 2 },
   { slug: 'theatre', name: 'Theatre', isActive: true, sortOrder: 3 },
-  { slug: 'conference', name: 'Conferences', isActive: true, sortOrder: 4 },
-  { slug: 'movies', name: 'Movies & Shows', isActive: true, sortOrder: 5 },
-  { slug: 'arts', name: 'Arts & Culture', isActive: true, sortOrder: 6 },
-  { slug: 'others', name: 'Others', isActive: true, sortOrder: 7 },
+  { slug: 'comedy', name: 'Comedy', isActive: true, sortOrder: 4 },
+  { slug: 'conference', name: 'Conferences', isActive: true, sortOrder: 5 },
+  { slug: 'festivals', name: 'Festivals', isActive: true, sortOrder: 6 },
+  { slug: 'workshops', name: 'Workshops', isActive: true, sortOrder: 7 },
+  { slug: 'arts', name: 'Arts & Culture', isActive: true, sortOrder: 8 },
 ];
 
 const eventFormSchema = z.object({
@@ -25,6 +26,7 @@ const eventFormSchema = z.object({
   venue: z.string().trim().min(1, 'Venue is required').max(150),
   address: z.string().trim().max(255).optional(),
   city: z.string().trim().max(100).optional(),
+  organizer: z.string().trim().max(120).optional(),
   category: z.string().trim().min(1, 'Category is required'),
   imageUrl: z.string().trim().max(500).optional(),
   isFeatured: z.boolean().optional(),
@@ -78,6 +80,7 @@ export function EventForm({ event, onSuccess, onCancel, cancelLabel = 'Cancel' }
       venue: '',
       address: '',
       city: '',
+      organizer: 'StagePass Live',
       category: 'concert',
       imageUrl: '',
       isFeatured: false,
@@ -97,6 +100,7 @@ export function EventForm({ event, onSuccess, onCancel, cancelLabel = 'Cancel' }
         venue: event.venue,
         address: event.address ?? '',
         city: event.city ?? '',
+        organizer: event.organizer ?? 'StagePass Live',
         category: event.category,
         imageUrl: event.imageUrl ?? '',
         isFeatured: Boolean(event.isFeatured),
@@ -112,6 +116,7 @@ export function EventForm({ event, onSuccess, onCancel, cancelLabel = 'Cancel' }
         venue: '',
         address: '',
         city: '',
+        organizer: 'StagePass Live',
         category: 'concert',
         imageUrl: '',
         isFeatured: false,
@@ -131,6 +136,7 @@ export function EventForm({ event, onSuccess, onCancel, cancelLabel = 'Cancel' }
         venue: values.venue,
         address: values.address ?? '',
         city: values.city ?? '',
+        organizer: values.organizer || 'StagePass Live',
         category: values.category,
         imageUrl: values.imageUrl ? values.imageUrl : null,
         isFeatured: Boolean(values.isFeatured),
@@ -282,6 +288,22 @@ export function EventForm({ event, onSuccess, onCancel, cancelLabel = 'Cancel' }
               className={inputClass}
             />
           </div>
+        </div>
+
+        <div>
+          <label
+            htmlFor="evt-organizer"
+            className="block text-sm font-medium text-slate-700 dark:text-slate-300"
+          >
+            Organizer
+          </label>
+          <input
+            id="evt-organizer"
+            type="text"
+            placeholder="e.g. Soundwave Touring India"
+            {...register('organizer')}
+            className={inputClass}
+          />
         </div>
 
         <div>

@@ -12,20 +12,20 @@ describe('Master StagePass Commercial Platform', () => {
       render(<App />);
 
       const hero = await screen.findByRole('region', { name: /featured events carousel/i });
-      // Wait for first featured event slide (sorted by date asc: Sufi Evening is 7 days away)
-      expect(await within(hero).findByRole('heading', { name: /sufi evening/i })).toBeInTheDocument();
-
-      // Next slide button
-      const nextBtn = within(hero).getByRole('button', { name: /next slide/i });
-      fireEvent.click(nextBtn);
+      // Wait for first featured event slide (Indie Rock Night)
       expect(
-        await within(hero).findByRole('heading', { name: /stand-up comedy special/i }),
+        await within(hero).findByRole('heading', { name: /indie rock night/i }),
       ).toBeInTheDocument();
 
-      // Prev slide button returns to Sufi Evening
+      // Next slide button advances to Sufi Evening
+      const nextBtn = within(hero).getByRole('button', { name: /next slide/i });
+      fireEvent.click(nextBtn);
+      expect(await within(hero).findByRole('heading', { name: /sufi evening/i })).toBeInTheDocument();
+
+      // Prev slide button returns to Indie Rock Night
       fireEvent.click(within(hero).getByRole('button', { name: /previous slide/i }));
       expect(
-        await within(hero).findByRole('heading', { name: /sufi evening/i }),
+        await within(hero).findByRole('heading', { name: /indie rock night/i }),
       ).toBeInTheDocument();
 
       // Pause on hover prevents auto-slide
@@ -33,16 +33,16 @@ describe('Master StagePass Commercial Platform', () => {
       await act(async () => {
         vi.advanceTimersByTime(5500);
       });
-      expect(within(hero).getByRole('heading', { name: /sufi evening/i })).toBeInTheDocument();
+      expect(
+        within(hero).getByRole('heading', { name: /indie rock night/i }),
+      ).toBeInTheDocument();
 
       // Resume on mouse leave -> auto-advances after 5000ms
       fireEvent.mouseLeave(hero);
       await act(async () => {
         vi.advanceTimersByTime(5100);
       });
-      expect(
-        await within(hero).findByRole('heading', { name: /stand-up comedy special/i }),
-      ).toBeInTheDocument();
+      expect(await within(hero).findByRole('heading', { name: /sufi evening/i })).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }

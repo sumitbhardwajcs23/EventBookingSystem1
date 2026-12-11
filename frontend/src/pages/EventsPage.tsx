@@ -1,5 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, CalendarX2, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  AlertCircle,
+  CalendarX2,
+  ChevronLeft,
+  ChevronRight,
+  LayoutGrid,
+  List,
+} from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getApiErrorMessage } from '../api/client';
@@ -14,7 +21,7 @@ import { FilterPanel, type FilterState } from '../features/events/FilterPanel';
 import { useDebounce } from '../hooks/useDebounce';
 import type { EventItem, EventSortOption } from '../types/api';
 
-const VALID_SORTS = new Set(['date', '-date', 'price', '-price']);
+const VALID_SORTS = new Set(['date', '-date', 'price', '-price', 'trending']);
 
 function parseFilters(params: URLSearchParams): FilterState & { page: number } {
   const sort = params.get('sort') ?? 'date';
@@ -24,6 +31,7 @@ function parseFilters(params: URLSearchParams): FilterState & { page: number } {
     q: params.get('q') ?? '',
     category: params.get('category') ?? '',
     city: params.get('city') ?? '',
+    availableOnly: params.get('availableOnly') === 'true',
     dateFrom: params.get('dateFrom') ?? '',
     dateTo: params.get('dateTo') ?? '',
     minPrice: params.get('minPrice') ?? '',
@@ -42,6 +50,7 @@ export function EventsPage() {
   const [searchInput, setSearchInput] = useState(parsed.q);
   const debouncedSearch = useDebounce(searchInput, 300);
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
+  const [layoutMode, setLayoutMode] = useState<'grid' | 'list'>('grid');
 
   useEffect(() => {
     setSearchInput(parsed.q);
@@ -66,6 +75,7 @@ export function EventsPage() {
       q: parsed.q,
       category: parsed.category,
       city: parsed.city,
+      availableOnly: parsed.availableOnly,
       dateFrom: parsed.dateFrom,
       dateTo: parsed.dateTo,
       minPrice: parsed.minPrice,
@@ -74,21 +84,18 @@ export function EventsPage() {
       ...patch,
     };
 
-    const keys: Array<keyof FilterState> = [
-      'q',
-      'category',
-      'city',
-      'dateFrom',
-      'dateTo',
-      'minPrice',
-      'maxPrice',
-    ];
-    for (const key of keys) {
+    const stringKeys = ['q', 'category', 'city', 'dateFrom', 'dateTo', 'minPrice', 'maxPrice'] as const;
+    for (const key of stringKeys) {
       if (merged[key]) {
         next.set(key, merged[key]);
       } else {
         next.delete(key);
       }
+    }
+    if (merged.availableOnly) {
+      next.set('availableOnly', 'true');
+    } else {
+      next.delete('availableOnly');
     }
     if (merged.sort && merged.sort !== 'date') {
       next.set('sort', merged.sort);
@@ -119,6 +126,7 @@ export function EventsPage() {
       q: parsed.q || undefined,
       category: parsed.category || undefined,
       city: parsed.city || undefined,
+      availableOnly: parsed.availableOnly || undefined,
       dateFrom: parsed.dateFrom || undefined,
       dateTo: parsed.dateTo || undefined,
       minPrice: parsed.minPrice || undefined,
@@ -134,6 +142,7 @@ export function EventsPage() {
     parsed.q ||
       parsed.category ||
       parsed.city ||
+      parsed.availableOnly ||
       parsed.dateFrom ||
       parsed.dateTo ||
       parsed.minPrice ||
@@ -167,13 +176,46 @@ export function EventsPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-primary-900 dark:text-white sm:text-3xl">
-          All Available Events
-        </h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Browse upcoming concerts, sports matches, theatre shows, and conferences across India.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-primary-900 dark:text-white sm:text-3xl">
+            All Available Events
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            Browse upcoming concerts, sports matches, theatre, comedy, conferences, and workshops.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <button
+            type="button"
+            aria-label="Grid view"
+            aria-pressed={layoutMode === 'grid'}
+            onClick={() => setLayoutMode('grid')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              layoutMode === 'grid'
+                ? 'bg-primary-600 text-white'
+                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+            }`}
+          >
+            <LayoutGrid className="h-3.5 w-3.5" />
+            Grid
+          </button>
+          <button
+            type="button"
+            aria-label="List view"
+            aria-pressed={layoutMode === 'list'}
+            onClick={() => setLayoutMode('list')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              layoutMode === 'list'
+                ? 'bg-primary-600 text-white'
+                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+            }`}
+          >
+            <List className="h-3.5 w-3.5" />
+            List
+          </button>
+        </div>
       </div>
 
       <CategoryList
@@ -236,21 +278,28 @@ export function EventsPage() {
         <>
           <div className="flex items-center justify-between text-sm text-slate-600 dark:text-slate-400">
             <p>
-              Showing{' '}
-              <span className="font-semibold text-primary-900 dark:text-white">
-                {eventsQuery.data?.data.length ?? 0}
-              </span>{' '}
-              of{' '}
               <span className="font-semibold text-primary-900 dark:text-white">
                 {eventsQuery.data?.total ?? 0}
               </span>{' '}
-              upcoming events
+              events found (showing {eventsQuery.data?.data.length ?? 0})
             </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div
+            className={
+              layoutMode === 'list'
+                ? 'grid grid-cols-1 gap-4'
+                : 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3'
+            }
+          >
             {eventsQuery.data?.data.map((event) => (
-              <EventCard key={event.id} event={event} onBook={handleBookClick} />
+              <EventCard
+                key={event.id}
+                event={event}
+                layout={layoutMode}
+                showTrendingBadge={parsed.sort === 'trending'}
+                onBook={handleBookClick}
+              />
             ))}
           </div>
 

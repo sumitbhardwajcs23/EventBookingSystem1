@@ -1,11 +1,12 @@
 import {
-  Clapperboard,
   Drama,
-  LayoutGrid,
+  Laugh,
   Music,
   Palette,
+  Sparkles,
   Trophy,
   Users,
+  Wrench,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import type { CategoryItem } from '../types/api';
@@ -19,25 +20,30 @@ function CategoryIcon({ slug }: { slug: string }) {
       return <Trophy className="h-4 w-4" />;
     case 'theatre':
       return <Drama className="h-4 w-4" />;
+    case 'comedy':
+      return <Laugh className="h-4 w-4" />;
     case 'conference':
       return <Users className="h-4 w-4" />;
-    case 'movies':
-      return <Clapperboard className="h-4 w-4" />;
+    case 'festivals':
+      return <Sparkles className="h-4 w-4" />;
+    case 'workshops':
+      return <Wrench className="h-4 w-4" />;
     case 'arts':
       return <Palette className="h-4 w-4" />;
     default:
-      return <LayoutGrid className="h-4 w-4" />;
+      return <Sparkles className="h-4 w-4" />;
   }
 }
 
 const FALLBACK_CATEGORIES: CategoryItem[] = [
-  { slug: 'concert', name: 'Concerts', isActive: true, sortOrder: 1 },
+  { slug: 'concert', name: 'Music & Concerts', isActive: true, sortOrder: 1 },
   { slug: 'sports', name: 'Sports', isActive: true, sortOrder: 2 },
   { slug: 'theatre', name: 'Theatre', isActive: true, sortOrder: 3 },
-  { slug: 'conference', name: 'Conferences', isActive: true, sortOrder: 4 },
-  { slug: 'movies', name: 'Movies & Shows', isActive: true, sortOrder: 5 },
-  { slug: 'arts', name: 'Arts & Culture', isActive: true, sortOrder: 6 },
-  { slug: 'others', name: 'Others', isActive: true, sortOrder: 7 },
+  { slug: 'comedy', name: 'Comedy', isActive: true, sortOrder: 4 },
+  { slug: 'conference', name: 'Conferences', isActive: true, sortOrder: 5 },
+  { slug: 'festivals', name: 'Festivals', isActive: true, sortOrder: 6 },
+  { slug: 'workshops', name: 'Workshops', isActive: true, sortOrder: 7 },
+  { slug: 'arts', name: 'Arts & Culture', isActive: true, sortOrder: 8 },
 ];
 
 interface CategoryListProps {
@@ -63,7 +69,7 @@ export function CategoryList({
   };
 
   return (
-    <section aria-label="Event categories" className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
+    <section aria-label="Event categories" className="mx-auto max-w-7xl px-4 py-2 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-center gap-3">
         {items.map((cat) => {
           const isSelected = activeCategory.toLowerCase() === cat.slug.toLowerCase();
@@ -87,7 +93,7 @@ export function CategoryList({
               >
                 <CategoryIcon slug={cat.slug} />
               </span>
-              <span>{cat.name}</span>
+              <span>{cat.name || meta.label}</span>
             </button>
           );
         })}

@@ -2,12 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   ArrowLeft,
+  Building2,
   Calendar,
   CheckCircle2,
+  Clock,
   MapPin,
   Minus,
   Plus,
   ShieldCheck,
+  Sparkles,
   Ticket,
   Users,
 } from 'lucide-react';
@@ -22,6 +25,7 @@ import type { BookingItem } from '../types/api';
 import {
   formatCurrency,
   formatEventDate,
+  formatEventTime,
   getCategoryMeta,
   getEventBannerUrl,
   getEventCityDisplay,
@@ -51,6 +55,7 @@ export function EventDetailsPage() {
     queryKey: ['events', 'detail', id],
     queryFn: () => fetchEventById(id!),
     enabled: Boolean(id),
+    refetchOnMount: 'always',
   });
 
   useEffect(() => {
@@ -118,16 +123,16 @@ export function EventDetailsPage() {
   const isSoldOut = event.seatsAvailable === 0;
   const unavailable = isStarted || isSoldOut;
   const statusLabel = isStarted
-    ? 'Completed'
+    ? 'Started'
     : isSoldOut
       ? 'Sold Out'
       : event.seatsAvailable <= 10
-        ? `Only ${event.seatsAvailable} seats left`
+        ? `Selling Fast · ${event.seatsAvailable} left`
         : 'Available for Booking';
 
   const catMeta = getCategoryMeta(event.category);
   const cityDisplay = getEventCityDisplay(event);
-  const totalPrice = tickets * event.ticketPrice;
+  const subtotal = tickets * event.ticketPrice;
 
   const handleBookNow = () => {
     setBookingError(null);
@@ -164,7 +169,7 @@ export function EventDetailsPage() {
             alt={event.name}
             className="h-full w-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/25 to-transparent" />
           <div className="absolute bottom-5 left-5 right-5 flex flex-wrap items-end justify-between gap-4 text-white">
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -174,6 +179,11 @@ export function EventDetailsPage() {
                 <span className="rounded-full bg-white/20 px-2.5 py-0.5 font-mono text-xs backdrop-blur">
                   {event.eventCode}
                 </span>
+                {event.isDemo && (
+                  <span className="rounded-full bg-amber-500/90 px-2.5 py-0.5 text-xs font-semibold text-white">
+                    Demo Event
+                  </span>
+                )}
               </div>
               <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-4xl">
                 {event.name}
@@ -212,10 +222,22 @@ export function EventDetailsPage() {
               <Calendar className="mt-0.5 h-5 w-5 shrink-0 text-primary-600" />
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Date &amp; Time
+                  Date &amp; Day
                 </p>
                 <p className="mt-0.5 text-sm font-semibold text-primary-900 dark:text-white">
                   {formatEventDate(event.eventDate)}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <Clock className="mt-0.5 h-5 w-5 shrink-0 text-primary-600" />
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Start Time
+                </p>
+                <p className="mt-0.5 text-sm font-semibold text-primary-900 dark:text-white">
+                  {formatEventTime(event.eventDate)} Local Time
                 </p>
               </div>
             </div>
@@ -234,6 +256,18 @@ export function EventDetailsPage() {
                     {event.address}
                   </p>
                 )}
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <Building2 className="mt-0.5 h-5 w-5 shrink-0 text-primary-600" />
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Organizer
+                </p>
+                <p className="mt-0.5 text-sm font-semibold text-primary-900 dark:text-white">
+                  {event.organizer || 'StagePass Live'}
+                </p>
               </div>
             </div>
 
@@ -261,12 +295,27 @@ export function EventDetailsPage() {
               </div>
             </div>
           </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center gap-2 text-primary-600">
+              <Sparkles className="h-5 w-5" />
+              <h2 className="text-lg font-bold text-primary-900 dark:text-white">
+                Event Highlights
+              </h2>
+            </div>
+            <ul className="mt-3 grid grid-cols-1 gap-2 text-sm text-slate-600 dark:text-slate-300 sm:grid-cols-2">
+              <li>• Real-time atomic seat locking upon confirmation</li>
+              <li>• Transparent ticket price snapshot at booking time</li>
+              <li>• Instant booking ID &amp; history in My Bookings</li>
+              <li>• Eligible cancellation supported before event start</li>
+            </ul>
+          </section>
         </div>
 
         <aside className="lg:col-span-5">
           <div className="sticky top-24 rounded-2xl border border-slate-200 bg-white p-6 shadow-md dark:border-slate-800 dark:bg-slate-900">
             <h2 className="text-lg font-bold text-primary-900 dark:text-white">
-              Booking Summary
+              Ticket Selection &amp; Summary
             </h2>
 
             {confirmedBooking ? (
@@ -275,27 +324,35 @@ export function EventDetailsPage() {
                   <CheckCircle2 className="h-5 w-5 shrink-0" />
                   <p className="font-bold">Booking Confirmed!</p>
                 </div>
-                <div className="space-y-1 text-sm text-emerald-900 dark:text-emerald-100">
+                <div className="space-y-1.5 text-sm text-emerald-900 dark:text-emerald-100">
                   <p>
-                    Booking ID: <span className="font-mono">{confirmedBooking.id}</span>
+                    Booking ID: <span className="font-mono font-semibold">{confirmedBooking.id}</span>
+                  </p>
+                  <p>Event: {confirmedBooking.event.name}</p>
+                  <p>
+                    Date &amp; Venue: {formatEventDate(confirmedBooking.event.eventDate)} ·{' '}
+                    {confirmedBooking.event.venue}
                   </p>
                   <p>Tickets: {confirmedBooking.tickets}</p>
-                  <p>Total Paid: {formatCurrency(confirmedBooking.totalPrice)}</p>
+                  <p>Unit Price: {formatCurrency(confirmedBooking.unitPrice)}</p>
+                  <p className="font-bold">
+                    Total Price: {formatCurrency(confirmedBooking.totalPrice)}
+                  </p>
+                  <p className="capitalize">Status: {confirmedBooking.status}</p>
                 </div>
-                <div className="flex gap-2 pt-1">
+                <div className="flex flex-wrap gap-2 pt-1">
                   <Link
                     to="/my-bookings"
                     className="flex-1 rounded-xl bg-primary-600 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-primary-700"
                   >
                     View My Bookings
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmedBooking(null)}
-                    className="rounded-xl border border-emerald-300 px-3 py-2 text-sm font-medium text-emerald-900 dark:border-emerald-700 dark:text-emerald-100"
+                  <Link
+                    to="/events"
+                    className="rounded-xl border border-emerald-300 px-3 py-2 text-sm font-medium text-emerald-900 hover:bg-emerald-100 dark:border-emerald-700 dark:text-emerald-100"
                   >
-                    Book more
-                  </button>
+                    Continue Exploring
+                  </Link>
                 </div>
               </div>
             ) : (
@@ -310,13 +367,26 @@ export function EventDetailsPage() {
                 )}
 
                 <div className="mt-5 space-y-4">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-slate-600 dark:text-slate-400">Ticket Price</span>
+                    <span className="font-bold text-primary-900 dark:text-white">
+                      {formatCurrency(event.ticketPrice)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-slate-600 dark:text-slate-400">Available Tickets</span>
+                    <span className="font-bold text-primary-900 dark:text-white">
+                      {event.seatsAvailable}
+                    </span>
+                  </div>
+
                   <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
                     <div>
                       <p className="text-sm font-semibold text-primary-900 dark:text-white">
-                        Select Tickets
+                        Ticket Quantity
                       </p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {event.seatsAvailable} seats left
+                        Max {event.seatsAvailable} available
                       </p>
                     </div>
 
@@ -355,15 +425,21 @@ export function EventDetailsPage() {
 
                   <div className="space-y-2 border-t border-slate-100 pt-4 text-sm dark:border-slate-800">
                     <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                      <span>
-                        {tickets} × {formatCurrency(event.ticketPrice)}
+                      <span>Event</span>
+                      <span className="max-w-[200px] truncate font-medium text-primary-900 dark:text-white">
+                        {event.name}
                       </span>
-                      <span>{formatCurrency(totalPrice)}</span>
+                    </div>
+                    <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                      <span>
+                        Subtotal ({tickets} × {formatCurrency(event.ticketPrice)})
+                      </span>
+                      <span>{formatCurrency(subtotal)}</span>
                     </div>
                     <div className="flex justify-between text-base font-extrabold text-primary-900 dark:text-white">
-                      <span>Total Amount</span>
+                      <span>Total Payable</span>
                       <span className="text-primary-600 dark:text-primary-400">
-                        {formatCurrency(totalPrice)}
+                        {formatCurrency(subtotal)}
                       </span>
                     </div>
                   </div>
@@ -375,14 +451,14 @@ export function EventDetailsPage() {
                     className="w-full rounded-xl bg-primary-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800"
                   >
                     {isStarted
-                      ? 'Event Completed'
+                      ? 'Event Started'
                       : isSoldOut
                         ? 'Sold Out'
                         : bookMutation.isPending
                           ? 'Processing Booking...'
                           : isAuthenticated
-                            ? 'Book Now'
-                            : 'Login to Book Now'}
+                            ? 'Book Tickets'
+                            : 'Login to Book Tickets'}
                   </button>
 
                   {!isAuthenticated && !unavailable && (

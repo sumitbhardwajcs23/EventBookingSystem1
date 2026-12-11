@@ -1,19 +1,25 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
-  AlertCircle,
-  ArrowRight,
+  Activity,
   Headphones,
+  Mail,
+  MapPin,
   ShieldCheck,
   Sparkles,
-  Zap,
+  Tag,
+  TicketCheck,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getApiErrorMessage } from '../api/client';
 import { fetchCategories, fetchEventCities, fetchEvents } from '../api/events';
-import { CategoryList } from '../components/CategoryList';
-import { HeroSection } from '../components/HeroSection';
-import { EventGridSkeleton } from '../components/Skeleton';
+import { subscribeNewsletterApi } from '../api/newsletter';
+import { fetchPromotions } from '../api/promotions';
+import { SearchBar } from '../components/SearchBar';
+import { CategoryCarousel } from '../components/carousel/CategoryCarousel';
+import { EventCarousel } from '../components/carousel/EventCarousel';
+import { FeaturedEventCarousel } from '../components/carousel/FeaturedEventCarousel';
+import { HeroCarousel } from '../components/carousel/HeroCarousel';
 import { useAuth } from '../context/AuthContext';
 import { BookingModal } from '../features/events/BookingModal';
 import { EventCard } from '../features/events/EventCard';
@@ -23,20 +29,93 @@ export function HomePage() {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
+  const [nearCity, setNearCity] = useState('');
+  const [newsletterEmail, setNewsletterEmail] = useState('');
+  const [newsletterFeedback, setNewsletterFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   const citiesQuery = useQuery({
     queryKey: ['events', 'cities'],
     queryFn: fetchEventCities,
   });
 
+  useEffect(() => {
+    if (!nearCity && citiesQuery.data && citiesQuery.data.length > 0) {
+      setNearCity(citiesQuery.data[0]!);
+    }
+  }, [citiesQuery.data, nearCity]);
+
   const categoriesQuery = useQuery({
     queryKey: ['categories'],
     queryFn: () => fetchCategories(false),
   });
 
-  const popularQuery = useQuery({
-    queryKey: ['events', 'popular'],
-    queryFn: () => fetchEvents({ featured: true, page: 1, limit: 5, sort: 'date' }),
+  const featuredQuery = useQuery({
+    queryKey: ['events', 'hero-featured'],
+    queryFn: () => fetchEvents({ featured: true, page: 1, limit: 6, sort: 'date' }),
+  });
+
+  const trendingQuery = useQuery({
+    queryKey: ['events', 'trending'],
+    queryFn: () => fetchEvents({ sort: 'trending', page: 1, limit: 8 }),
+  });
+
+  const upcomingQuery = useQuery({
+    queryKey: ['events', 'upcoming-bookable'],
+    queryFn: () => fetchEvents({ availableOnly: true, sort: 'date', page: 1, limit: 8 }),
+  });
+
+  const musicQuery = useQuery({
+    queryKey: ['events', 'home-concert'],
+    queryFn: () => fetchEvents({ category: 'concert', sort: 'date', page: 1, limit: 12 }),
+  });
+
+  const sportsQuery = useQuery({
+    queryKey: ['events', 'home-sports'],
+    queryFn: () => fetchEvents({ category: 'sports', sort: 'date', page: 1, limit: 8 }),
+  });
+
+  const entertainmentQuery = useQuery({
+    queryKey: ['events', 'home-theatre-comedy'],
+    queryFn: () => fetchEvents({ categories: 'theatre,comedy', sort: 'date', page: 1, limit: 8 }),
+  });
+
+  const learnQuery = useQuery({
+    queryKey: ['events', 'home-learn-grow'],
+    queryFn: () =>
+      fetchEvents({ categories: 'conference,workshops', sort: 'date', page: 1, limit: 8 }),
+  });
+
+  const nearCityQuery = useQuery({
+    queryKey: ['events', 'near-city', nearCity],
+    queryFn: () => fetchEvents({ city: nearCity, sort: 'date', page: 1, limit: 4 }),
+    enabled: Boolean(nearCity),
+  });
+
+  const promotionsQuery = useQuery({
+    queryKey: ['promotions'],
+    queryFn: fetchPromotions,
+  });
+
+  const newsletterMutation = useMutation({
+    mutationFn: (email: string) => subscribeNewsletterApi(email),
+    onSuccess: (res) => {
+      setNewsletterEmail('');
+      setNewsletterFeedback({
+        type: 'success',
+        message: res.alreadySubscribed
+          ? `${res.email} is already subscribed to StagePass updates.`
+          : `Subscribed to StagePass updates (${res.email})!`,
+      });
+    },
+    onError: (err) => {
+      setNewsletterFeedback({
+        type: 'error',
+        message: getApiErrorMessage(err, 'Please enter a valid email address.'),
+      });
+    },
   });
 
   const handleBookClick = (event: EventItem) => {
@@ -49,160 +128,344 @@ export function HomePage() {
     setSelectedEvent(event);
   };
 
+  const handleNewsletterSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    setNewsletterFeedback(null);
+    const trimmed = newsletterEmail.trim();
+    if (!trimmed || !trimmed.includes('@')) {
+      setNewsletterFeedback({ type: 'error', message: 'Please enter a valid email address.' });
+      return;
+    }
+    newsletterMutation.mutate(trimmed);
+  };
+
+  const cities = citiesQuery.data ?? [];
+
   return (
     <div className="bg-slate-50/70 pb-14 dark:bg-slate-950">
-      <HeroSection cities={citiesQuery.data ?? []} />
+      {/* Section 2: Interactive Hero Carousel */}
+      <HeroCarousel
+        events={featuredQuery.data?.data ?? []}
+        isLoading={featuredQuery.isLoading}
+        onBook={handleBookClick}
+      />
 
-      <div className="mt-2">
-        <CategoryList categories={categoriesQuery.data} />
-      </div>
+      {/* Section 3: Advanced Event Search */}
+      <section aria-label="Advanced event search" className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
+        <SearchBar cities={cities} categories={categoriesQuery.data} />
+      </section>
 
-      {/* Popular Events */}
+      {/* Section 4: Browse by Category */}
+      <CategoryCarousel categories={categoriesQuery.data} />
+
+      {/* Section 5: Trending Events Carousel */}
+      <FeaturedEventCarousel
+        events={trendingQuery.data?.data ?? []}
+        isLoading={trendingQuery.isLoading}
+        onBook={handleBookClick}
+      />
+
+      {/* Section 6: Upcoming Events Carousel */}
+      <EventCarousel
+        title="Upcoming Events"
+        subtitle="Plan your next unforgettable experience."
+        events={upcomingQuery.data?.data ?? []}
+        viewAllTo="/events?availableOnly=true"
+        isLoading={upcomingQuery.isLoading}
+        onBook={handleBookClick}
+      />
+
+      {/* Section 7: Live Music & Concerts Carousel */}
+      <EventCarousel
+        title="Live Music & Concerts"
+        subtitle="Rock arenas, EDM nights, Sufi sessions, indie & live bands."
+        events={musicQuery.data?.data ?? []}
+        viewAllTo="/events?category=concert"
+        isLoading={musicQuery.isLoading}
+        onBook={handleBookClick}
+      />
+
+      {/* Section 8: Sports & Stadium Experiences */}
+      <EventCarousel
+        title="Sports & Stadium Experiences"
+        subtitle="International cricket, football derbies, badminton, basketball & more."
+        events={sportsQuery.data?.data ?? []}
+        viewAllTo="/events?category=sports"
+        isLoading={sportsQuery.isLoading}
+        onBook={handleBookClick}
+      />
+
+      {/* Section 9: Theatre, Comedy & Entertainment */}
+      <EventCarousel
+        title="Theatre, Comedy & Entertainment"
+        subtitle="Stand-up specials, contemporary plays, musicals & live drama."
+        events={entertainmentQuery.data?.data ?? []}
+        viewAllTo="/events?category=theatre"
+        isLoading={entertainmentQuery.isLoading}
+        onBook={handleBookClick}
+      />
+
+      {/* Section 10: Conferences & Workshops */}
+      <EventCarousel
+        title="Learn, Connect & Grow"
+        subtitle="Technology summits, founder conclaves, developer meetups & workshops."
+        events={learnQuery.data?.data ?? []}
+        viewAllTo="/events?category=conference"
+        isLoading={learnQuery.isLoading}
+        onBook={handleBookClick}
+      />
+
+      {/* Section 11: Discover Events Near You (Manual City Choice) */}
       <section
-        aria-labelledby="popular-events-heading"
-        className="mx-auto mt-6 max-w-7xl px-4 sm:px-6 lg:px-8"
+        aria-label="Discover Events Near You"
+        className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8"
       >
-        <div className="flex items-center justify-between gap-4">
-          <h2
-            id="popular-events-heading"
-            className="text-xl font-extrabold tracking-tight text-primary-900 dark:text-white sm:text-2xl"
-          >
-            Popular Events
-          </h2>
-          <Link
-            to="/events"
-            className="inline-flex items-center gap-1 text-sm font-semibold text-primary-600 hover:text-primary-700 dark:text-primary-400"
-          >
-            <span>View All Events</span>
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-
-        <div className="mt-5">
-          {popularQuery.isLoading ? (
-            <EventGridSkeleton />
-          ) : popularQuery.isError ? (
-            <div
-              role="alert"
-              className="flex flex-col items-center justify-center rounded-2xl border border-rose-200 bg-rose-50 px-6 py-10 text-center dark:border-rose-900 dark:bg-rose-950/40"
-            >
-              <AlertCircle className="h-9 w-9 text-rose-600" />
-              <h3 className="mt-2 text-base font-semibold text-rose-900 dark:text-rose-100">
-                Unable to load events
-              </h3>
-              <p className="mt-1 text-sm text-rose-700 dark:text-rose-300">
-                {getApiErrorMessage(popularQuery.error)}
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-extrabold tracking-tight text-primary-900 dark:text-white sm:text-2xl">
+                Discover Events Near You
+              </h2>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                Choose your city manually to explore live events happening nearby.
               </p>
-              <button
-                type="button"
-                onClick={() => void popularQuery.refetch()}
-                className="mt-4 rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700"
+            </div>
+
+            <div className="flex items-center gap-2">
+              <MapPin className="h-4 w-4 text-primary-600" />
+              <label htmlFor="near-city-select" className="sr-only">
+                Select city for nearby events
+              </label>
+              <select
+                id="near-city-select"
+                aria-label="Select city for nearby events"
+                value={nearCity}
+                onChange={(e) => setNearCity(e.target.value)}
+                className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-primary-900 focus:border-primary-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               >
-                Try again
-              </button>
+                {cities.length === 0 && <option value="">Loading cities...</option>}
+                {cities.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              {nearCity && (
+                <Link
+                  to={`/events?city=${encodeURIComponent(nearCity)}`}
+                  className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-primary-600 hover:bg-slate-50 dark:border-slate-700 dark:text-primary-400 dark:hover:bg-slate-800"
+                >
+                  Explore {nearCity}
+                </Link>
+              )}
             </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-              {popularQuery.data?.data.map((event) => (
-                <EventCard
-                  key={event.id}
-                  event={event}
-                  compact
-                  onBook={handleBookClick}
+          </div>
+
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {nearCityQuery.isLoading ? (
+              [1, 2, 3, 4].map((n) => (
+                <div
+                  key={n}
+                  className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-800"
                 />
-              ))}
-            </div>
-          )}
+              ))
+            ) : (nearCityQuery.data?.data ?? []).length === 0 ? (
+              <p className="col-span-full py-6 text-center text-sm text-slate-500 dark:text-slate-400">
+                Select a city to view upcoming local events.
+              </p>
+            ) : (
+              nearCityQuery.data?.data.map((event) => (
+                <EventCard key={event.id} event={event} compact onBook={handleBookClick} />
+              ))
+            )}
+          </div>
         </div>
       </section>
 
-      {/* Offers & Benefits Strip */}
+      {/* Section 12: Special Offers (Database-backed Promotions) */}
       <section
-        aria-label="Offers and platform benefits"
-        className="mx-auto mt-10 max-w-7xl px-4 sm:px-6 lg:px-8"
+        id="offers"
+        aria-label="Exclusive StagePass Experiences"
+        className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8"
       >
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50 via-indigo-50/70 to-white p-5 shadow-sm dark:border-slate-800 dark:from-slate-900 dark:to-slate-900 lg:col-span-5">
-            <div className="flex items-center gap-4">
-              <img
-                src="/images/offers-gift.jpg"
-                alt="StagePass offers"
-                className="h-16 w-16 rounded-xl object-cover shadow-sm"
-              />
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-extrabold tracking-tight text-primary-900 dark:text-white sm:text-2xl">
+              Exclusive StagePass Experiences
+            </h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+              Verified booking tiers and demo offers configured in our platform catalog.
+            </p>
+          </div>
+          <Link
+            to="/events"
+            className="text-sm font-semibold text-primary-600 hover:text-primary-700 dark:text-primary-400"
+          >
+            Browse Eligible Events →
+          </Link>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {(promotionsQuery.data ?? []).map((promo) => (
+            <div
+              key={promo.id}
+              className="flex flex-col justify-between rounded-2xl border border-blue-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+            >
               <div>
-                <h2 className="text-lg font-bold text-primary-900 dark:text-white">
-                  Get the Best Deals
-                </h2>
-                <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Exclusive offers, early access and more!
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-primary-700 dark:bg-blue-950/60 dark:text-blue-300">
+                    <Tag className="h-3 w-3" />
+                    {promo.badgeText}
+                  </span>
+                  {promo.isDemo && (
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      Demo
+                    </span>
+                  )}
+                </div>
+                <h3 className="mt-3 text-base font-bold text-primary-900 dark:text-white">
+                  {promo.title}
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  {promo.description}
                 </p>
               </div>
+              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
+                <span className="font-mono font-bold text-primary-600 dark:text-primary-400">
+                  {promo.code}
+                </span>
+                <span className="text-slate-500 dark:text-slate-400">{promo.discountLabel}</span>
+              </div>
             </div>
-            <Link
-              to="/events"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-primary-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 dark:bg-primary-600 dark:hover:bg-primary-700"
-            >
-              <span>Explore Offers</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+          ))}
+        </div>
+      </section>
 
-          <div className="grid grid-cols-2 gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-4 lg:col-span-7">
-            <div className="flex items-start gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-primary-600 dark:bg-blue-950/60 dark:text-blue-400">
+      {/* Section 13: Why Choose StagePass? */}
+      <section
+        aria-label="Why Choose StagePass"
+        className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8"
+      >
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="text-xl font-extrabold tracking-tight text-primary-900 dark:text-white sm:text-2xl">
+            Why Choose StagePass?
+          </h2>
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-primary-600 dark:bg-blue-950 dark:text-blue-400">
                 <ShieldCheck className="h-5 w-5" />
               </span>
               <div>
-                <p className="text-xs font-bold text-primary-900 dark:text-white">
-                  Secure &amp; Reliable
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                  Your data is safe with us
+                <h3 className="text-sm font-bold text-primary-900 dark:text-white">
+                  Secure Ticket Booking
+                </h3>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                  Authenticated reservations protected with atomic database transactions.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-start gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-500 dark:bg-amber-950/60 dark:text-amber-400">
-                <Zap className="h-5 w-5" />
+            <div className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
+                <Activity className="h-5 w-5" />
               </span>
               <div>
-                <p className="text-xs font-bold text-primary-900 dark:text-white">
-                  Instant Booking
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                  Quick and hassle-free
+                <h3 className="text-sm font-bold text-primary-900 dark:text-white">
+                  Real-Time Availability
+                </h3>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                  Live seat counters verified directly against PostgreSQL inventory.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-start gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400">
+            <div className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
+                <TicketCheck className="h-5 w-5" />
+              </span>
+              <div>
+                <h3 className="text-sm font-bold text-primary-900 dark:text-white">
+                  Easy Booking Management
+                </h3>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                  View ticket summaries and cancel eligible bookings cleanly before start time.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-600 dark:bg-sky-950 dark:text-sky-400">
                 <Headphones className="h-5 w-5" />
               </span>
               <div>
-                <p className="text-xs font-bold text-primary-900 dark:text-white">
-                  24/7 Support
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                  We&apos;re here to help
+                <h3 className="text-sm font-bold text-primary-900 dark:text-white">
+                  Reliable Customer Support
+                </h3>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                  Clear booking IDs, transparent pricing snapshots, and help resources.
                 </p>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
 
-            <div className="flex items-start gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-500 dark:bg-amber-950/60 dark:text-amber-400">
-                <Sparkles className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="text-xs font-bold text-primary-900 dark:text-white">
-                  Exclusive Offers
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                  Early access &amp; member perks
-                </p>
-              </div>
+      {/* Section 14: Newsletter Subscription */}
+      <section
+        aria-label="Newsletter signup"
+        className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8"
+      >
+        <div className="flex flex-col items-start justify-between gap-6 rounded-3xl border border-blue-100 bg-gradient-to-r from-blue-50 via-white to-indigo-50 p-6 shadow-sm dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 sm:flex-row sm:items-center sm:p-8">
+          <div className="max-w-lg">
+            <div className="inline-flex items-center gap-2 rounded-full bg-primary-600/10 px-3 py-1 text-xs font-bold text-primary-700 dark:text-blue-300">
+              <Sparkles className="h-3.5 w-3.5" />
+              Event Alerts
             </div>
+            <h2 className="mt-2 text-2xl font-extrabold text-primary-900 dark:text-white">
+              Never Miss an Event!
+            </h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+              Subscribe for tour announcements, newly added cities, and upcoming StagePass shows.
+            </p>
+          </div>
+
+          <div className="w-full max-w-md">
+            <form onSubmit={handleNewsletterSubmit} className="flex flex-col gap-2 sm:flex-row">
+              <label htmlFor="newsletter-email" className="sr-only">
+                Newsletter email address
+              </label>
+              <div className="relative flex-1">
+                <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                <input
+                  id="newsletter-email"
+                  type="email"
+                  value={newsletterEmail}
+                  onChange={(e) => setNewsletterEmail(e.target.value)}
+                  placeholder="Enter your email"
+                  className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-primary-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={newsletterMutation.isPending}
+                className="rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:opacity-60"
+              >
+                {newsletterMutation.isPending ? 'Subscribing...' : 'Subscribe'}
+              </button>
+            </form>
+
+            {newsletterFeedback && (
+              <p
+                role={newsletterFeedback.type === 'error' ? 'alert' : 'status'}
+                className={`mt-2 text-xs font-medium ${
+                  newsletterFeedback.type === 'error'
+                    ? 'text-rose-600 dark:text-rose-400'
+                    : 'text-emerald-700 dark:text-emerald-400'
+                }`}
+              >
+                {newsletterFeedback.message}
+              </p>
+            )}
           </div>
         </div>
       </section>

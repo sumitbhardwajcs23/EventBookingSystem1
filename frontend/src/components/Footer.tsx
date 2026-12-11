@@ -1,62 +1,53 @@
-import { Mail } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { useToast } from '../context/ToastContext';
 import { StagePassLogo } from './StagePassLogo';
 
 export function Footer() {
-  const [email, setEmail] = useState('');
-  const { showToast } = useToast();
-
-  const handleSubscribe = (e: FormEvent) => {
-    e.preventDefault();
-    if (!email.trim() || !email.includes('@')) {
-      showToast('Please enter a valid email address.', 'error');
-      return;
-    }
-    showToast('Thanks! You are subscribed to StagePass updates.', 'success');
-    setEmail('');
-  };
-
   return (
     <footer className="border-t border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
-          <div className="md:col-span-3">
+          <div className="md:col-span-4">
             <StagePassLogo />
-            <p className="mt-3 text-sm font-medium text-slate-500 dark:text-slate-400">
-              Live. Book. Enjoy.
+            <p className="mt-3 text-sm font-semibold text-primary-900 dark:text-slate-200">
+              Discover Events. Book Tickets. Make Memories.
             </p>
-            <p className="mt-2 text-xs leading-relaxed text-slate-400 dark:text-slate-500">
-              Trusted ticket booking for concerts, sports, theatre, and conferences across India.
+            <p className="mt-2 max-w-xs text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              StagePass connects audiences with concerts, stadium sports, theatre, stand-up comedy,
+              workshops, and technology conferences across India.
             </p>
           </div>
 
           <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:col-span-5">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Quick Links</h3>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Company</h3>
               <ul className="mt-3 space-y-2 text-sm">
                 <li>
-                  <Link to="/" className="hover:text-primary-600 dark:hover:text-primary-400">
-                    Home
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/events" className="hover:text-primary-600 dark:hover:text-primary-400">
-                    Events
+                  <Link to="/about" className="hover:text-primary-600 dark:hover:text-primary-400">
+                    About Us
                   </Link>
                 </li>
                 <li>
                   <Link
-                    to="/my-bookings"
+                    to="/about#contact"
                     className="hover:text-primary-600 dark:hover:text-primary-400"
                   >
-                    My Bookings
+                    Contact
                   </Link>
                 </li>
                 <li>
-                  <Link to="/about" className="hover:text-primary-600 dark:hover:text-primary-400">
-                    About
+                  <Link
+                    to="/about#help"
+                    className="hover:text-primary-600 dark:hover:text-primary-400"
+                  >
+                    Help Center
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to="/about#faqs"
+                    className="hover:text-primary-600 dark:hover:text-primary-400"
+                  >
+                    FAQs
                   </Link>
                 </li>
               </ul>
@@ -70,7 +61,7 @@ export function Footer() {
                     to="/events?category=concert"
                     className="hover:text-primary-600 dark:hover:text-primary-400"
                   >
-                    Concerts
+                    Music &amp; Concerts
                   </Link>
                 </li>
                 <li>
@@ -91,32 +82,24 @@ export function Footer() {
                 </li>
                 <li>
                   <Link
-                    to="/events?category=conference"
+                    to="/events?category=comedy"
                     className="hover:text-primary-600 dark:hover:text-primary-400"
                   >
-                    Conferences
+                    Comedy
                   </Link>
                 </li>
               </ul>
             </div>
 
             <div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Support</h3>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Policies</h3>
               <ul className="mt-3 space-y-2 text-sm">
-                <li>
-                  <Link
-                    to="/about#help"
-                    className="hover:text-primary-600 dark:hover:text-primary-400"
-                  >
-                    Help Center
-                  </Link>
-                </li>
                 <li>
                   <Link
                     to="/about#terms"
                     className="hover:text-primary-600 dark:hover:text-primary-400"
                   >
-                    Terms of Service
+                    Terms &amp; Conditions
                   </Link>
                 </li>
                 <li>
@@ -129,84 +112,56 @@ export function Footer() {
                 </li>
                 <li>
                   <Link
-                    to="/about#contact"
+                    to="/about#refunds"
                     className="hover:text-primary-600 dark:hover:text-primary-400"
                   >
-                    Contact Us
+                    Refund &amp; Cancellation Policy
                   </Link>
                 </li>
               </ul>
             </div>
           </div>
 
-          <div className="md:col-span-4 space-y-5">
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Follow Us</h3>
-              <div className="mt-3 flex items-center gap-2.5">
-                {[
-                  { label: 'YouTube', short: 'YT', href: 'https://youtube.com' },
-                  { label: 'Instagram', short: 'IG', href: 'https://instagram.com' },
-                  { label: 'X', short: 'X', href: 'https://x.com' },
-                  { label: 'LinkedIn', short: 'in', href: 'https://linkedin.com' },
-                ].map((social) => (
-                  <a
-                    key={social.label}
-                    href={social.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label={social.label}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 transition hover:border-primary-300 hover:text-primary-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                  >
-                    {social.short}
-                  </a>
-                ))}
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                <Mail className="h-4 w-4 text-primary-600" />
-                <span>Stay Updated</span>
-              </div>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Get the latest events and offers.
-              </p>
-              <form onSubmit={handleSubscribe} className="mt-3 flex gap-2">
-                <label htmlFor="footer-newsletter-email" className="sr-only">
-                  Email address
-                </label>
-                <input
-                  id="footer-newsletter-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email"
-                  className="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-primary-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                />
-                <button
-                  type="submit"
-                  className="shrink-0 rounded-lg bg-primary-600 px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-primary-700"
+          <div className="md:col-span-3">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Follow Us</h3>
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+              Stay connected with tour announcements and stage highlights.
+            </p>
+            <div className="mt-3 flex items-center gap-2.5">
+              {[
+                { label: 'YouTube', short: 'YT', href: 'https://youtube.com' },
+                { label: 'Instagram', short: 'IG', href: 'https://instagram.com' },
+                { label: 'X', short: 'X', href: 'https://x.com' },
+                { label: 'LinkedIn', short: 'in', href: 'https://linkedin.com' },
+              ].map((social) => (
+                <a
+                  key={social.label}
+                  href={social.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={social.label}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 transition hover:border-primary-300 hover:text-primary-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                 >
-                  Subscribe
-                </button>
-              </form>
+                  {social.short}
+                </a>
+              ))}
             </div>
           </div>
         </div>
 
         <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-6 text-xs text-slate-500 dark:border-slate-800">
-          <p>© 2026 StagePass. All rights reserved.</p>
+          <p>© 2026 StagePass. All rights reserved. Demo catalog showcased for verification.</p>
           <div className="flex items-center gap-3">
             <Link to="/about#privacy" className="hover:text-slate-900 dark:hover:text-white">
-              Privacy
+              Privacy Policy
             </Link>
             <span>|</span>
             <Link to="/about#terms" className="hover:text-slate-900 dark:hover:text-white">
-              Terms
+              Terms &amp; Conditions
             </Link>
             <span>|</span>
-            <Link to="/about#help" className="hover:text-slate-900 dark:hover:text-white">
-              Cookies
+            <Link to="/about#refunds" className="hover:text-slate-900 dark:hover:text-white">
+              Refund Policy
             </Link>
           </div>
         </div>

@@ -1,6 +1,20 @@
-import { ChevronDown, LogOut, Menu, Moon, ShieldCheck, Sun, Ticket, User, X } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  ChevronDown,
+  LogOut,
+  MapPin,
+  Menu,
+  Moon,
+  Search,
+  ShieldCheck,
+  Sun,
+  Ticket,
+  User,
+  X,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { fetchEventCities } from '../api/events';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { StagePassLogo } from './StagePassLogo';
@@ -11,7 +25,13 @@ export function NavBar() {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [selectedCity, setSelectedCity] = useState('');
   const profileRef = useRef<HTMLDivElement>(null);
+
+  const citiesQuery = useQuery({
+    queryKey: ['events', 'cities'],
+    queryFn: fetchEventCities,
+  });
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -30,8 +50,17 @@ export function NavBar() {
     navigate('/');
   };
 
+  const handleCitySelect = (city: string) => {
+    setSelectedCity(city);
+    if (city) {
+      navigate(`/events?city=${encodeURIComponent(city)}`);
+    } else {
+      navigate('/events');
+    }
+  };
+
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `px-2 py-1.5 text-sm font-medium transition-colors ${
+    `px-1.5 py-1.5 text-sm font-medium transition-colors whitespace-nowrap ${
       isActive
         ? 'text-primary-600 underline decoration-2 underline-offset-8 dark:text-primary-400'
         : 'text-slate-600 hover:text-primary-900 dark:text-slate-300 dark:hover:text-white'
@@ -41,24 +70,45 @@ export function NavBar() {
     <header className="sticky top-0 z-40 border-b border-slate-100 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
       <nav
         aria-label="Primary navigation"
-        className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8"
+        className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8"
       >
         <Link to="/" className="shrink-0">
           <StagePassLogo />
         </Link>
 
-        <div className="hidden items-center gap-6 md:flex">
+        <div className="hidden items-center gap-4 lg:flex">
           <NavLink to="/" end className={navLinkClass}>
             Home
           </NavLink>
-          <NavLink to="/events" className={navLinkClass}>
-            Events
+          <NavLink to="/events" end className={navLinkClass}>
+            Explore Events
           </NavLink>
+          <Link
+            to="/events?category=concert"
+            className="whitespace-nowrap px-1.5 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-primary-900 dark:text-slate-300 dark:hover:text-white"
+          >
+            Concerts
+          </Link>
+          <Link
+            to="/events?category=sports"
+            className="whitespace-nowrap px-1.5 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-primary-900 dark:text-slate-300 dark:hover:text-white"
+          >
+            Sports
+          </Link>
+          <Link
+            to="/events?category=theatre"
+            className="whitespace-nowrap px-1.5 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-primary-900 dark:text-slate-300 dark:hover:text-white"
+          >
+            Theatre
+          </Link>
+          <a
+            href="/#offers"
+            className="whitespace-nowrap px-1.5 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-primary-900 dark:text-slate-300 dark:hover:text-white"
+          >
+            Offers
+          </a>
           <NavLink to="/my-bookings" className={navLinkClass}>
             My Bookings
-          </NavLink>
-          <NavLink to="/about" className={navLinkClass}>
-            About
           </NavLink>
           {isAdmin && (
             <NavLink to="/admin" className={navLinkClass}>
@@ -67,7 +117,37 @@ export function NavBar() {
           )}
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
+          <div className="hidden items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800 xl:flex">
+            <MapPin className="h-3.5 w-3.5 text-primary-600 dark:text-primary-400" />
+            <label htmlFor="nav-city-selector" className="sr-only">
+              Choose city
+            </label>
+            <select
+              id="nav-city-selector"
+              aria-label="Choose city"
+              value={selectedCity}
+              onChange={(e) => handleCitySelect(e.target.value)}
+              className="bg-transparent font-medium text-slate-700 focus:outline-none dark:bg-slate-800 dark:text-slate-200"
+            >
+              <option value="">All Cities</option>
+              {(citiesQuery.data ?? []).map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => navigate('/events')}
+            aria-label="Quick search events"
+            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            <Search className="h-4 w-4" />
+          </button>
+
           <button
             type="button"
             onClick={toggleTheme}
@@ -167,7 +247,7 @@ export function NavBar() {
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-label="Toggle navigation menu"
             aria-expanded={menuOpen}
-            className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 md:hidden"
+            className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden"
           >
             {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
@@ -175,14 +255,35 @@ export function NavBar() {
       </nav>
 
       {menuOpen && (
-        <div className="border-t border-slate-100 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 md:hidden">
+        <div className="border-t border-slate-100 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 lg:hidden">
           <div className="flex flex-col gap-1.5">
             <NavLink to="/" end onClick={() => setMenuOpen(false)} className={navLinkClass}>
               Home
             </NavLink>
-            <NavLink to="/events" onClick={() => setMenuOpen(false)} className={navLinkClass}>
-              Events
+            <NavLink to="/events" end onClick={() => setMenuOpen(false)} className={navLinkClass}>
+              Explore Events
             </NavLink>
+            <Link
+              to="/events?category=concert"
+              onClick={() => setMenuOpen(false)}
+              className="px-1.5 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-300"
+            >
+              Concerts
+            </Link>
+            <Link
+              to="/events?category=sports"
+              onClick={() => setMenuOpen(false)}
+              className="px-1.5 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-300"
+            >
+              Sports
+            </Link>
+            <Link
+              to="/events?category=theatre"
+              onClick={() => setMenuOpen(false)}
+              className="px-1.5 py-1.5 text-sm font-medium text-slate-600 dark:text-slate-300"
+            >
+              Theatre
+            </Link>
             <NavLink to="/my-bookings" onClick={() => setMenuOpen(false)} className={navLinkClass}>
               My Bookings
             </NavLink>

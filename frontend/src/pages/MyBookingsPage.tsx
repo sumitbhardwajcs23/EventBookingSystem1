@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, ChevronLeft, ChevronRight, Ticket } from 'lucide-react';
-import { useState } from 'react';
+import { AlertCircle, ChevronLeft, ChevronRight, Ticket, X } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { cancelBookingApi, fetchMyBookings } from '../api/bookings';
 import { getApiErrorMessage } from '../api/client';
@@ -9,18 +9,29 @@ import { EmptyState } from '../components/EmptyState';
 import { BookingListSkeleton } from '../components/Skeleton';
 import { useToast } from '../context/ToastContext';
 import { BookingCard } from '../features/bookings/BookingCard';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import type { BookingItem, BookingStatus } from '../types/api';
+import { formatCurrency, formatEventDate } from '../utils/format';
+
+type BookingFilterTab = 'all' | 'confirmed' | 'cancelled' | 'upcoming' | 'past';
 
 export function MyBookingsPage() {
-  const [statusFilter, setStatusFilter] = useState<BookingStatus | undefined>(undefined);
+  const [activeTab, setActiveTab] = useState<BookingFilterTab>('all');
   const [page, setPage] = useState(1);
   const [bookingToCancel, setBookingToCancel] = useState<BookingItem | null>(null);
+  const [selectedDetails, setSelectedDetails] = useState<BookingItem | null>(null);
+  const detailsDialogRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
   const { showToast } = useToast();
 
+  useFocusTrap(detailsDialogRef, Boolean(selectedDetails), () => setSelectedDetails(null));
+
+  const apiStatus: BookingStatus | undefined =
+    activeTab === 'confirmed' || activeTab === 'cancelled' ? activeTab : undefined;
+
   const bookingsQuery = useQuery({
-    queryKey: ['bookings', 'me', { status: statusFilter, page }],
-    queryFn: () => fetchMyBookings({ status: statusFilter, page, limit: 10 }),
+    queryKey: ['bookings', 'me', { status: apiStatus, page }],
+    queryFn: () => fetchMyBookings({ status: apiStatus, page, limit: 20 }),
   });
 
   const cancelMutation = useMutation({
@@ -39,31 +50,48 @@ export function MyBookingsPage() {
     },
   });
 
-  const tabs: Array<{ label: string; value: BookingStatus | undefined }> = [
-    { label: 'All', value: undefined },
+  const filteredBookings = useMemo(() => {
+    const rows = bookingsQuery.data?.data ?? [];
+    const now = Date.now();
+    if (activeTab === 'upcoming') {
+      return rows.filter((b) => new Date(b.event.eventDate).getTime() > now);
+    }
+    if (activeTab === 'past') {
+      return rows.filter((b) => new Date(b.event.eventDate).getTime() <= now);
+    }
+    return rows;
+  }, [bookingsQuery.data, activeTab]);
+
+  const tabs: Array<{ label: string; value: BookingFilterTab }> = [
+    { label: 'All', value: 'all' },
     { label: 'Confirmed', value: 'confirmed' },
     { label: 'Cancelled', value: 'cancelled' },
+    { label: 'Upcoming', value: 'upcoming' },
+    { label: 'Past', value: 'past' },
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">My Bookings</h1>
+          <h1 className="text-2xl font-bold text-primary-900 dark:text-white">
+            My Tickets &amp; Bookings
+          </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            View your ticket history and cancel confirmed bookings before an event starts.
+            View your ticket history, inspect booking receipts, and cancel confirmed bookings before
+            start time.
           </p>
         </div>
 
-        <div className="flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-wrap rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
           {tabs.map((tab) => {
-            const active = statusFilter === tab.value;
+            const active = activeTab === tab.value;
             return (
               <button
                 key={tab.label}
                 type="button"
                 onClick={() => {
-                  setStatusFilter(tab.value);
+                  setActiveTab(tab.value);
                   setPage(1);
                 }}
                 className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
@@ -94,14 +122,14 @@ export function MyBookingsPage() {
             {getApiErrorMessage(bookingsQuery.error)}
           </p>
         </div>
-      ) : bookingsQuery.data && bookingsQuery.data.data.length === 0 ? (
+      ) : filteredBookings.length === 0 ? (
         <EmptyState
           icon={<Ticket className="h-6 w-6" />}
           title="No bookings found"
           description="You haven't booked any tickets matching this filter yet."
           action={
             <Link
-              to="/"
+              to="/events"
               className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700"
             >
               Browse upcoming events
@@ -111,11 +139,12 @@ export function MyBookingsPage() {
       ) : (
         <>
           <div className="space-y-4">
-            {bookingsQuery.data?.data.map((booking) => (
+            {filteredBookings.map((booking) => (
               <BookingCard
                 key={booking.id}
                 booking={booking}
                 onRequestCancel={setBookingToCancel}
+                onViewDetails={setSelectedDetails}
               />
             ))}
           </div>
@@ -146,6 +175,100 @@ export function MyBookingsPage() {
             </div>
           )}
         </>
+      )}
+
+      {selectedDetails && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          role="presentation"
+        >
+          <div
+            ref={detailsDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="booking-details-title"
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+              <h2
+                id="booking-details-title"
+                className="text-lg font-bold text-primary-900 dark:text-white"
+              >
+                Booking Details
+              </h2>
+              <button
+                type="button"
+                aria-label="Close booking details"
+                onClick={() => setSelectedDetails(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-2.5 text-sm text-slate-700 dark:text-slate-300">
+              <p>
+                <span className="font-semibold text-primary-900 dark:text-white">Booking ID:</span>{' '}
+                <span className="font-mono text-xs">{selectedDetails.id}</span>
+              </p>
+              <p>
+                <span className="font-semibold text-primary-900 dark:text-white">Event:</span>{' '}
+                {selectedDetails.event.name} ({selectedDetails.event.eventCode})
+              </p>
+              <p>
+                <span className="font-semibold text-primary-900 dark:text-white">Venue:</span>{' '}
+                {selectedDetails.event.venue}
+              </p>
+              <p>
+                <span className="font-semibold text-primary-900 dark:text-white">Event Date:</span>{' '}
+                {formatEventDate(selectedDetails.event.eventDate)}
+              </p>
+              <p>
+                <span className="font-semibold text-primary-900 dark:text-white">Booked At:</span>{' '}
+                {formatEventDate(selectedDetails.bookedAt)}
+              </p>
+              <p>
+                <span className="font-semibold text-primary-900 dark:text-white">Tickets:</span>{' '}
+                {selectedDetails.tickets} × {formatCurrency(selectedDetails.unitPrice)}
+              </p>
+              <p>
+                <span className="font-semibold text-primary-900 dark:text-white">Total Amount:</span>{' '}
+                <span className="font-bold text-primary-600 dark:text-primary-400">
+                  {formatCurrency(selectedDetails.totalPrice)}
+                </span>
+              </p>
+              <p className="capitalize">
+                <span className="font-semibold text-primary-900 dark:text-white">Status:</span>{' '}
+                {selectedDetails.status}
+              </p>
+              {selectedDetails.cancelledAt && (
+                <p>
+                  <span className="font-semibold text-primary-900 dark:text-white">
+                    Cancelled At:
+                  </span>{' '}
+                  {formatEventDate(selectedDetails.cancelledAt)}
+                </p>
+              )}
+            </div>
+
+            <div className="mt-6 flex justify-end gap-2">
+              <Link
+                to={`/events/${selectedDetails.eventId}`}
+                onClick={() => setSelectedDetails(null)}
+                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+              >
+                Open Event
+              </Link>
+              <button
+                type="button"
+                onClick={() => setSelectedDetails(null)}
+                className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       <ConfirmDialog

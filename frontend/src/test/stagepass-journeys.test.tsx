@@ -9,33 +9,34 @@ describe('StagePass End-to-End User Journeys', () => {
     render(<App />);
 
     expect(
-      await screen.findByRole('heading', { name: /book tickets\.\s*live the experience\./i }),
+      await screen.findByRole('heading', { name: /discover events\. book tickets\. make memories\./i }),
     ).toBeInTheDocument();
 
-    // 7 categories
-    const catSection = screen.getByLabelText(/event categories/i);
+    // 8 categories
+    const catSection = screen.getByLabelText(/browse by category/i);
     for (const label of [
-      'Concerts',
+      'Music & Concerts',
       'Sports',
       'Theatre',
+      'Comedy',
       'Conferences',
-      'Movies & Shows',
+      'Festivals',
+      'Workshops',
       'Arts & Culture',
-      'Others',
     ]) {
       expect(within(catSection).getByRole('button', { name: label })).toBeInTheDocument();
     }
 
-    // Popular Events fetched from backend
-    expect(await screen.findByText('Indie Rock Night')).toBeInTheDocument();
-    expect(screen.getByText('Sufi Evening')).toBeInTheDocument();
+    // Popular / Featured Events fetched from backend
+    expect((await screen.findAllByText('Indie Rock Night')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Sufi Evening').length).toBeGreaterThan(0);
 
-    // Offers & Benefits + Footer
-    expect(screen.getByText('Secure & Reliable')).toBeInTheDocument();
-    expect(screen.getByText('Instant Booking')).toBeInTheDocument();
-    expect(screen.getByText('24/7 Support')).toBeInTheDocument();
+    // Why Choose StagePass + Nav
+    expect(screen.getByText('Secure Ticket Booking')).toBeInTheDocument();
+    expect(screen.getByText('Real-Time Availability')).toBeInTheDocument();
+    expect(screen.getByText('Reliable Customer Support')).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: /primary navigation/i });
-    expect(within(nav).getByRole('link', { name: /about/i })).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: /explore events/i })).toBeInTheDocument();
     expect(within(nav).getByRole('link', { name: /login/i })).toBeInTheDocument();
   });
 
@@ -44,15 +45,16 @@ describe('StagePass End-to-End User Journeys', () => {
     window.history.pushState({}, '', '/');
     render(<App />);
 
-    await screen.findByText('Indie Rock Night');
+    expect((await screen.findAllByText('Indie Rock Night')).length).toBeGreaterThan(0);
 
-    const citySelect = screen.getByLabelText('All Cities');
+    const searchForm = screen.getByRole('form', { name: /search events/i });
+    const citySelect = within(searchForm).getByLabelText('All Cities');
     await waitFor(() => {
       expect(within(citySelect).getByRole('option', { name: 'Mumbai' })).toBeInTheDocument();
     });
 
     await user.selectOptions(citySelect, 'Mumbai');
-    await user.click(screen.getByRole('button', { name: /^search$/i }));
+    await user.click(within(searchForm).getByRole('button', { name: /search events/i }));
 
     await waitFor(() => {
       expect(window.location.pathname).toBe('/events');
@@ -76,7 +78,7 @@ describe('StagePass End-to-End User Journeys', () => {
     await user.click(incBtn);
     expect(screen.getByTestId('selected-tickets-count')).toHaveTextContent('3');
 
-    await user.click(screen.getByRole('button', { name: /login to book now/i }));
+    await user.click(screen.getByRole('button', { name: /login to book tickets/i }));
 
     expect(await screen.findByRole('heading', { name: /sign in/i })).toBeInTheDocument();
     expect(window.location.search).toContain('redirect=');
@@ -92,7 +94,7 @@ describe('StagePass End-to-End User Journeys', () => {
       expect(screen.getByTestId('selected-tickets-count')).toHaveTextContent('3');
     });
 
-    await user.click(screen.getByRole('button', { name: /^book now$/i }));
+    await user.click(screen.getByRole('button', { name: /^book tickets$/i }));
     expect(await screen.findByText(/booking confirmed!/i)).toBeInTheDocument();
     expect(screen.getByText(/tickets: 3/i)).toBeInTheDocument();
   });
@@ -135,13 +137,13 @@ describe('StagePass End-to-End User Journeys', () => {
 
     // Switch to Categories tab & add a new category
     await user.click(screen.getByRole('tab', { name: /categories/i }));
-    expect(await screen.findByText('Movies & Shows')).toBeInTheDocument();
+    expect(await screen.findByText('Music & Concerts')).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/slug/i), 'comedy');
-    await user.type(screen.getByLabelText(/display name/i), 'Comedy Shows');
+    await user.type(screen.getByLabelText(/slug/i), 'classical');
+    await user.type(screen.getByLabelText(/display name/i), 'Classical Concerts');
     await user.click(screen.getByRole('button', { name: /add category/i }));
 
-    expect(await screen.findByText('Comedy Shows')).toBeInTheDocument();
+    expect(await screen.findByText('Classical Concerts')).toBeInTheDocument();
 
     // Navigate to standalone /admin/events/new page
     await user.click(screen.getByRole('link', { name: /create event/i }));
