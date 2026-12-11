@@ -212,4 +212,106 @@ describe('Booking endpoints integration', () => {
     expect(page1.body.totalPages).toBe(2);
     expect(page1.body.data[0].event.eventCode).toBe('HIS-2');
   });
+
+  describe('POST /api/bookings/:id/cancel', () => {
+    it('requires authentication and validates booking UUID', async () => {
+      expect((await request(app).post(`/api/bookings/${randomUUID()}/cancel`)).status).toBe(401);
+
+      const badId = await request(app)
+        .post('/api/bookings/not-a-uuid/cancel')
+        .set('Authorization', `Bearer ${userA.token}`);
+      expect(badId.status).toBe(400);
+      expect(badId.body.error.code).toBe('VALIDATION_ERROR');
+
+      const missing = await request(app)
+        .post(`/api/bookings/${randomUUID()}/cancel`)
+        .set('Authorization', `Bearer ${userA.token}`);
+      expect(missing.status).toBe(404);
+      expect(missing.body.error.code).toBe('BOOKING_NOT_FOUND');
+    });
+
+    it('cancels confirmed booking, restores seats once, and rejects double cancel', async () => {
+      const event = await createEvent({ totalSeats: 10 });
+      const booked = await request(app)
+        .post(`/api/events/${event.id}/book`)
+        .set('Authorization', `Bearer ${userA.token}`)
+        .send({ tickets: 4 });
+      expect(booked.status).toBe(201);
+
+      const cancel1 = await request(app)
+        .post(`/api/bookings/${booked.body.id}/cancel`)
+        .set('Authorization', `Bearer ${userA.token}`);
+      expect(cancel1.status).toBe(200);
+      expect(cancel1.body.status).toBe('cancelled');
+      expect(cancel1.body.cancelledAt).toBeTruthy();
+      expect(cancel1.body.canCancel).toBe(false);
+
+      const after1 = await prisma.event.findUnique({ where: { id: event.id } });
+      expect(after1!.seatsAvailable).toBe(10);
+
+      const cancel2 = await request(app)
+        .post(`/api/bookings/${booked.body.id}/cancel`)
+        .set('Authorization', `Bearer ${userA.token}`);
+      expect(cancel2.status).toBe(409);
+      expect(cancel2.body.error.code).toBe('ALREADY_CANCELLED');
+
+      const after2 = await prisma.event.findUnique({ where: { id: event.id } });
+      expect(after2!.seatsAvailable).toBe(10);
+    });
+
+    it('rejects cancellation by non-owner with 403 NOT_BOOKING_OWNER', async () => {
+      const event = await createEvent({ totalSeats: 10 });
+      const booked = await request(app)
+        .post(`/api/events/${event.id}/book`)
+        .set('Authorization', `Bearer ${userA.token}`)
+        .send({ tickets: 3 });
+
+      const cancelRes = await request(app)
+        .post(`/api/bookings/${booked.body.id}/cancel`)
+        .set('Authorization', `Bearer ${userB.token}`);
+      expect(cancelRes.status).toBe(403);
+      expect(cancelRes.body.error.code).toBe('NOT_BOOKING_OWNER');
+
+      const dbEvent = await prisma.event.findUnique({ where: { id: event.id } });
+      expect(dbEvent!.seatsAvailable).toBe(7);
+    });
+
+    it('rejects cancellation after event has started with 409 EVENT_STARTED', async () => {
+      const event = await createEvent({ totalSeats: 10 });
+      const booked = await request(app)
+        .post(`/api/events/${event.id}/book`)
+        .set('Authorization', `Bearer ${userA.token}`)
+        .send({ tickets: 2 });
+
+      // Simulate event having started
+      await prisma.event.update({
+        where: { id: event.id },
+        data: { eventDate: new Date(Date.now() - 60_000) },
+      });
+
+      const cancelRes = await request(app)
+        .post(`/api/bookings/${booked.body.id}/cancel`)
+        .set('Authorization', `Bearer ${userA.token}`);
+      expect(cancelRes.status).toBe(409);
+      expect(cancelRes.body.error.code).toBe('EVENT_STARTED');
+    });
+
+    it('allows cancelling confirmed booking of a soft-deleted event before start', async () => {
+      const event = await createEvent({ totalSeats: 10 });
+      const booked = await request(app)
+        .post(`/api/events/${event.id}/book`)
+        .set('Authorization', `Bearer ${userA.token}`)
+        .send({ tickets: 2 });
+
+      await request(app)
+        .delete(`/api/events/${event.id}`)
+        .set('Authorization', `Bearer ${admin.token}`);
+
+      const cancelRes = await request(app)
+        .post(`/api/bookings/${booked.body.id}/cancel`)
+        .set('Authorization', `Bearer ${userA.token}`);
+      expect(cancelRes.status).toBe(200);
+      expect(cancelRes.body.status).toBe('cancelled');
+    });
+  });
 });
