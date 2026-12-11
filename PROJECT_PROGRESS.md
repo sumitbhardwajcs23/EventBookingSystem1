@@ -7,7 +7,7 @@
 | M2 | Verified | Passed (45 tests; 98.10% lines, 89.15% branches) | Committed |
 | M3 | Verified | Passed (55 tests; 97.90% lines, 92.36% branches) | Committed |
 | M4 | Verified | Passed (68 tests; 97.81% lines, 91.92% branches) | Committed |
-| M5 | Pending | Pending | Pending |
+| M5 | In Progress | Pending | Pending |
 | M6 | Pending | Pending | Pending |
 | M7 | Pending | Pending | Pending |
 | M8 | Pending | Pending | Pending |

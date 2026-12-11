@@ -36,6 +36,12 @@ export interface BookingRepository {
     page: number;
     limit: number;
   }): Promise<{ items: BookingWithEventRecord[]; total: number }>;
+
+  cancelBookingAtomic(input: {
+    bookingId: string;
+    userId: string;
+    now: Date;
+  }): Promise<BookingWithEventRecord>;
 }
 
 const EVENT_SUMMARY_SELECT = {
@@ -132,5 +138,13 @@ export class PrismaBookingRepository implements BookingRepository {
     ]);
 
     return { items, total };
+  }
+
+  async cancelBookingAtomic(_input: {
+    bookingId: string;
+    userId: string;
+    now: Date;
+  }): Promise<BookingWithEventRecord> {
+    throw new Error('Not implemented');
   }
 }

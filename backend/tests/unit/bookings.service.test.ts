@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import type { Clock } from '../../src/domain/clock';
-import { ConflictError, NotFoundError } from '../../src/domain/errors';
+import { ConflictError, ForbiddenError, NotFoundError } from '../../src/domain/errors';
 import type {
   BookingRepository,
   BookingWithEventRecord,
@@ -80,6 +80,32 @@ class InMemoryBookingRepository implements BookingRepository {
       items: filtered.slice(offset, offset + input.limit),
       total: filtered.length,
     };
+  }
+
+  async cancelBookingAtomic(input: {
+    bookingId: string;
+    userId: string;
+    now: Date;
+  }): Promise<BookingWithEventRecord> {
+    const booking = this.bookings.find((b) => b.id === input.bookingId);
+    if (!booking) {
+      throw new NotFoundError('Booking not found.', 'BOOKING_NOT_FOUND');
+    }
+    if (booking.userId !== input.userId) {
+      throw new ForbiddenError('You can only cancel your own bookings.', 'NOT_BOOKING_OWNER');
+    }
+    if (booking.status === 'CANCELLED') {
+      throw new ConflictError('Booking is already cancelled.', 'ALREADY_CANCELLED');
+    }
+    if (input.now.getTime() >= booking.event.eventDate.getTime()) {
+      throw new ConflictError('Cannot cancel after the event has started.', 'EVENT_STARTED');
+    }
+
+    booking.status = 'CANCELLED';
+    booking.cancelledAt = input.now;
+    const event = this.events.find((e) => e.id === booking.eventId)!;
+    event.seatsAvailable += booking.tickets;
+    return { ...booking };
   }
 }
 
@@ -189,5 +215,64 @@ describe('BookingService', () => {
     const mine = await service.getMyBookings(userId, { status: 'confirmed', page: 1, limit: 10 });
     expect(mine.total).toBe(2);
     expect(mine.data.map((b) => b.tickets)).toEqual([2, 1]);
+  });
+
+  describe('cancelBooking', () => {
+    it('cancels confirmed booking before start and restores seats', async () => {
+      const booking = await service.bookTickets(userId, event.id, 3);
+      expect(event.seatsAvailable).toBe(7);
+
+      const cancelled = await service.cancelBooking(userId, booking.id);
+      expect(cancelled.status).toBe('cancelled');
+      expect(cancelled.cancelledAt).toBe(fixedNow.toISOString());
+      expect(cancelled.canCancel).toBe(false);
+      expect(event.seatsAvailable).toBe(10);
+    });
+
+    it('prevents non-owner cancellation with 403 NOT_BOOKING_OWNER', async () => {
+      const booking = await service.bookTickets(userId, event.id, 2);
+
+      await expect(service.cancelBooking(otherUserId, booking.id)).rejects.toMatchObject({
+        statusCode: 403,
+        code: 'NOT_BOOKING_OWNER',
+      });
+      expect(event.seatsAvailable).toBe(8);
+    });
+
+    it('rejects cancellation after event start and prevents double cancellation', async () => {
+      const booking = await service.bookTickets(userId, event.id, 2);
+
+      await service.cancelBooking(userId, booking.id);
+      expect(event.seatsAvailable).toBe(10);
+
+      await expect(service.cancelBooking(userId, booking.id)).rejects.toMatchObject({
+        statusCode: 409,
+        code: 'ALREADY_CANCELLED',
+      });
+      expect(event.seatsAvailable).toBe(10);
+
+      const booking2 = await service.bookTickets(userId, event.id, 2);
+      clock.setNow(event.eventDate);
+      await expect(service.cancelBooking(userId, booking2.id)).rejects.toMatchObject({
+        statusCode: 409,
+        code: 'EVENT_STARTED',
+      });
+    });
+
+    it('allows cancelling confirmed booking of a soft-deleted event before start', async () => {
+      const booking = await service.bookTickets(userId, event.id, 4);
+      event.deletedAt = fixedNow;
+
+      const cancelled = await service.cancelBooking(userId, booking.id);
+      expect(cancelled.status).toBe('cancelled');
+      expect(event.seatsAvailable).toBe(10);
+    });
+
+    it('throws 404 BOOKING_NOT_FOUND for unknown booking ID', async () => {
+      await expect(service.cancelBooking(userId, randomUUID())).rejects.toMatchObject({
+        statusCode: 404,
+        code: 'BOOKING_NOT_FOUND',
+      });
+    });
   });
 });

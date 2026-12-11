@@ -109,4 +109,8 @@ export class BookingService {
       totalPages: Math.ceil(result.total / limit),
     };
   }
+
+  async cancelBooking(_userId: string, _bookingId: string): Promise<PublicBooking> {
+    throw new Error('Not implemented');
+  }
 }
