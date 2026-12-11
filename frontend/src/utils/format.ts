@@ -122,9 +122,39 @@ export function getCategoryMeta(category: EventCategory): CategoryMeta {
   };
 }
 
-export function getEventBannerUrl(event: Pick<EventItem, 'imageUrl' | 'category'>): string {
+export function getEventBannerUrl(
+  event: Pick<EventItem, 'imageUrl' | 'category'> & { name?: string },
+): string {
   if (event.imageUrl) {
     return event.imageUrl;
+  }
+  const cat = event.category.toLowerCase();
+  const title = (event.name ?? '').toLowerCase();
+
+  if (cat === 'sports') {
+    if (title.includes('badminton')) return '/images/event-badminton.svg';
+    if (title.includes('basketball')) return '/images/event-basketball.svg';
+    if (title.includes('tennis')) return '/images/event-tennis.svg';
+    if (title.includes('kabaddi')) return '/images/event-kabaddi.svg';
+    if (title.includes('football')) return '/images/event-football.jpg';
+    return '/images/event-sports.jpg';
+  }
+  if (cat === 'theatre') {
+    if (title.includes('musical') || title.includes('monsoon')) return '/images/event-musical.svg';
+    if (title.includes('chronicles') || title.includes('clockwork') || title.includes('drama')) {
+      return '/images/event-drama.svg';
+    }
+    return '/images/event-theatre.jpg';
+  }
+  if (cat === 'concert') {
+    if (title.includes('rock')) return '/images/event-rock.jpg';
+    if (title.includes('sufi') || title.includes('classical') || title.includes('acoustic')) {
+      return '/images/event-sufi.jpg';
+    }
+    if (title.includes('electronic') || title.includes('synthwave') || title.includes('festival')) {
+      return '/images/event-festival.jpg';
+    }
+    return '/images/event-concert.jpg';
   }
   return getCategoryMeta(event.category).banner;
 }

@@ -163,10 +163,13 @@ export function EventDetailsPage() {
       </Link>
 
       <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="relative h-64 w-full sm:h-80 lg:h-96">
+        <div className="relative h-64 w-full bg-slate-900 sm:h-80 lg:h-96">
           <img
             src={getEventBannerUrl(event)}
             alt={event.name}
+            onError={(e) => {
+              e.currentTarget.src = catMeta.banner;
+            }}
             className="h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/25 to-transparent" />

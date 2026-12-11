@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="60%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#312e81"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#b45309"/>
+      <stop offset="50%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#92400e"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="25%" r="55%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#bg)"/>
+  <rect width="1280" height="720" fill="url(#glow)"/>
+  <!-- Hardwood Basketball Court -->
+  <polygon points="80,720 280,415 1000,415 1200,720" fill="url(#wood)" stroke="#fef3c7" stroke-width="5"/>
+  <path d="M450 720 A210 140 0 0 1 830 720" fill="none" stroke="#fef3c7" stroke-width="5"/>
+  <rect x="520" y="475" width="240" height="245" fill="#9a3412" fill-opacity="0.45" stroke="#fef3c7" stroke-width="4"/>
+  <!-- Backboard & Hoop -->
+  <line x1="640" y1="220" x2="640" y2="475" stroke="#475569" stroke-width="14"/>
+  <rect x="515" y="130" width="250" height="165" rx="8" fill="#ffffff" fill-opacity="0.16" stroke="#f8fafc" stroke-width="7"/>
+  <rect x="590" y="185" width="100" height="75" fill="none" stroke="#ef4444" stroke-width="5"/>
+  <ellipse cx="640" cy="264" rx="46" ry="12" fill="none" stroke="#f97316" stroke-width="7"/>
+  <path d="M598 266 L614 335 L666 335 L682 266" fill="none" stroke="#f8fafc" stroke-width="3" stroke-dasharray="7 5"/>
+  <!-- Basketball -->
+  <circle cx="445" cy="255" r="44" fill="#ea580c" stroke="#1e293b" stroke-width="4"/>
+  <path d="M402 255 H488 M445 211 V299 M414 224 Q445 255 414 286 M476 224 Q445 255 476 286" fill="none" stroke="#1e293b" stroke-width="3"/>
+</svg>

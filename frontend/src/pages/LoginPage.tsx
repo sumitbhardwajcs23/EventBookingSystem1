@@ -53,6 +53,10 @@ export function LoginPage() {
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
+    defaultValues: {
+      email: '',
+      password: '',
+    },
   });
 
   const onSubmit = async (values: LoginFormValues) => {
@@ -104,7 +108,7 @@ export function LoginPage() {
           <input
             id="login-email"
             type="email"
-            autoComplete="email"
+            autoComplete="username"
             {...register('email')}
             className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
           />

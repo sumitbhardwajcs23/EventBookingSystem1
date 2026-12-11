@@ -28,6 +28,7 @@ export function HeroCarousel({ events, isLoading = false, onBook }: HeroCarousel
   const slides = events.slice(0, 6);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
   const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
@@ -35,6 +36,17 @@ export function HeroCarousel({ events, isLoading = false, onBook }: HeroCarousel
       setActiveIndex(0);
     }
   }, [activeIndex, slides.length]);
+
+  useEffect(() => {
+    if (slides.length === 0 || typeof Image === 'undefined') return;
+    const current = slides[activeIndex];
+    const next = slides[(activeIndex + 1) % slides.length];
+    [current, next].forEach((ev) => {
+      if (!ev) return;
+      const img = new Image();
+      img.src = getEventBannerUrl(ev);
+    });
+  }, [slides, activeIndex]);
 
   const goNext = useCallback(() => {
     if (slides.length <= 1) return;
@@ -80,9 +92,9 @@ export function HeroCarousel({ events, isLoading = false, onBook }: HeroCarousel
     return (
       <section
         aria-label="Featured events carousel"
-        className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 lg:px-8"
+        className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8"
       >
-        <div className="h-[360px] animate-pulse rounded-3xl bg-slate-200 dark:bg-slate-800 sm:h-[420px]" />
+        <div className="h-[360px] animate-pulse rounded-3xl bg-slate-900 sm:h-[410px] lg:h-[440px]" />
       </section>
     );
   }
@@ -145,12 +157,18 @@ export function HeroCarousel({ events, isLoading = false, onBook }: HeroCarousel
         </div>
 
         <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-slate-900 shadow-lg dark:border-slate-800">
-          <div className="relative h-[360px] w-full sm:h-[410px] lg:h-[440px]">
+          <div className="relative h-[360px] w-full bg-slate-900 sm:h-[410px] lg:h-[440px]">
             <img
-              key={activeEvent.id}
-              src={getEventBannerUrl(activeEvent)}
+              src={
+                failedIds[activeEvent.id]
+                  ? '/images/hero-concert.jpg'
+                  : getEventBannerUrl(activeEvent)
+              }
               alt={activeEvent.name}
-              className="h-full w-full object-cover transition-opacity duration-500"
+              onError={() => {
+                setFailedIds((prev) => ({ ...prev, [activeEvent.id]: true }));
+              }}
+              className="h-full w-full object-cover transition-opacity duration-300"
             />
             <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/65 to-slate-950/20" />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-transparent to-transparent" />

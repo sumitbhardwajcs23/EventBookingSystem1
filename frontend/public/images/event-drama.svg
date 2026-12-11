@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+  <defs>
+    <linearGradient id="dramabg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#090d16"/>
+      <stop offset="60%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <radialGradient id="centerSpot" cx="50%" cy="48%" r="48%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#090d16" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#dramabg)"/>
+  <rect width="1280" height="720" fill="url(#centerSpot)"/>
+  <!-- Architectural Stage Pillars / Arch -->
+  <rect x="110" y="70" width="90" height="540" fill="#0f172a" stroke="#334155" stroke-width="3"/>
+  <rect x="1080" y="70" width="90" height="540" fill="#0f172a" stroke="#334155" stroke-width="3"/>
+  <path d="M200 180 Q640 40 1080 180" fill="none" stroke="#475569" stroke-width="6"/>
+  <!-- Spotlight Floor -->
+  <polygon points="60,720 220,545 1060,545 1220,720" fill="#1e293b" stroke="#64748b" stroke-width="3"/>
+  <ellipse cx="640" cy="610" rx="220" ry="38" fill="#bae6fd" opacity="0.22"/>
+  <!-- Dramatic stage prop silhouette & actors -->
+  <g fill="#020617">
+    <circle cx="570" cy="450" r="22"/>
+    <path d="M540 605 L560 480 L595 480 L605 605 Z"/>
+    <circle cx="715" cy="455" r="22"/>
+    <path d="M685 605 L700 485 L735 485 L745 605 Z"/>
+  </g>
+</svg>

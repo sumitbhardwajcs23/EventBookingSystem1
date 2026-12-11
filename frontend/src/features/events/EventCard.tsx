@@ -14,6 +14,7 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { EventCategory, EventItem } from '../../types/api';
 import {
@@ -75,7 +76,11 @@ export function EventCard({
       : undefined;
 
   const categoryMeta = getCategoryMeta(event.category);
-  const bannerUrl = getEventBannerUrl(event);
+  const resolvedBanner = getEventBannerUrl(event);
+  const [bannerUrl, setBannerUrl] = useState(resolvedBanner);
+  useEffect(() => {
+    setBannerUrl(resolvedBanner);
+  }, [resolvedBanner]);
   const cityDisplay = getEventCityDisplay(event);
   const isTrending = showTrendingBadge && (event.seatsSold ?? 0) > 0;
   const isList = layout === 'list';
@@ -88,7 +93,7 @@ export function EventCard({
     >
       <Link
         to={`/events/${event.id}`}
-        className={`relative block overflow-hidden bg-slate-100 dark:bg-slate-800 ${
+        className={`relative block overflow-hidden bg-slate-900 ${
           isList ? 'aspect-[16/9] sm:w-64 sm:shrink-0' : 'aspect-[16/9]'
         }`}
       >
@@ -96,6 +101,11 @@ export function EventCard({
           src={bannerUrl}
           alt={event.name}
           loading="lazy"
+          onError={() => {
+            if (bannerUrl !== categoryMeta.banner) {
+              setBannerUrl(categoryMeta.banner);
+            }
+          }}
           className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
         />
         <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1.5">

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+  <defs>
+    <linearGradient id="bgk" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="50%" stop-color="#312e81"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#bgk)"/>
+  <circle cx="640" cy="210" r="320" fill="#f97316" fill-opacity="0.18"/>
+  <!-- Indoor Kabaddi Mat -->
+  <polygon points="100,720 270,420 1010,420 1180,720" fill="#dc2626" stroke="#ffffff" stroke-width="6"/>
+  <polygon points="210,720 350,450 930,450 1070,720" fill="#2563eb" stroke="#ffffff" stroke-width="4"/>
+  <line x1="640" y1="420" x2="640" y2="720" stroke="#ffffff" stroke-width="6"/>
+  <line x1="305" y1="560" x2="975" y2="560" stroke="#fef08a" stroke-width="4" stroke-dasharray="14 8"/>
+  <!-- Arena trusses -->
+  <g stroke="#93c5fd" stroke-width="3" opacity="0.35">
+    <line x1="180" y1="0" x2="480" y2="390"/>
+    <line x1="1100" y1="0" x2="800" y2="390"/>
+    <line x1="640" y1="0" x2="640" y2="360"/>
+  </g>
+</svg>

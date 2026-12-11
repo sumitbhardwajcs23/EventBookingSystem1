@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+  <defs>
+    <linearGradient id="stagebg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="65%" stop-color="#3b0764"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <radialGradient id="beams" cx="50%" cy="20%" r="70%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#1e1b4b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#stagebg)"/>
+  <rect width="1280" height="720" fill="url(#beams)"/>
+  <!-- Stage spotlights -->
+  <polygon points="300,0 140,720 460,720" fill="#fde68a" opacity="0.1"/>
+  <polygon points="640,0 440,720 840,720" fill="#fef08a" opacity="0.16"/>
+  <polygon points="980,0 820,720 1140,720" fill="#fde68a" opacity="0.1"/>
+  <!-- Revolving Stage Floor -->
+  <ellipse cx="640" cy="640" rx="540" ry="110" fill="#1e293b" stroke="#f59e0b" stroke-width="4" opacity="0.9"/>
+  <!-- Musical Notes & Stage Ensemble Silhouettes -->
+  <g fill="#f8fafc" opacity="0.88">
+    <path d="M590 220 V340 A22 22 0 1 1 565 320 V245 L675 215 V315 A22 22 0 1 1 650 295 V205 Z"/>
+  </g>
+  <g fill="#020617">
+    <circle cx="520" cy="480" r="24"/>
+    <path d="M485 615 Q520 510 555 615 Z"/>
+    <circle cx="640" cy="465" r="26"/>
+    <path d="M600 620 Q640 500 680 620 Z"/>
+    <circle cx="760" cy="480" r="24"/>
+    <path d="M725 615 Q760 510 795 615 Z"/>
+  </g>
+</svg>

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Calendar, Eye, MapPin, Ticket } from 'lucide-react';
 import type { BookingItem } from '../../types/api';
 import { formatCurrency, formatEventDate, getBannerFromEventCode } from '../../utils/format';
@@ -10,15 +11,21 @@ interface BookingCardProps {
 
 export function BookingCard({ booking, onRequestCancel, onViewDetails }: BookingCardProps) {
   const isConfirmed = booking.status === 'confirmed';
-  const posterUrl = getBannerFromEventCode(booking.event.eventCode);
+  const defaultPoster = getBannerFromEventCode(booking.event.eventCode);
+  const [posterUrl, setPosterUrl] = useState(defaultPoster);
+
+  useEffect(() => {
+    setPosterUrl(defaultPoster);
+  }, [defaultPoster]);
 
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:flex-row">
-      <div className="aspect-[16/9] bg-slate-100 dark:bg-slate-800 sm:aspect-auto sm:w-48 sm:shrink-0">
+      <div className="aspect-[16/9] bg-slate-900 sm:aspect-auto sm:w-48 sm:shrink-0">
         <img
           src={posterUrl}
           alt={booking.event.name}
           loading="lazy"
+          onError={() => setPosterUrl('/images/event-concert.jpg')}
           className="h-full w-full object-cover"
         />
       </div>
