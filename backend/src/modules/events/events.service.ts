@@ -59,21 +59,29 @@ export class EventService {
     private readonly clock: Clock,
   ) {}
 
-  async createEvent(adminId: string, input: CreateEventInput): Promise<PublicEvent> {
-    if (input.eventDate.getTime() <= this.clock.now().getTime()) {
+  private ensureFutureDate(eventDate: Date): void {
+    if (eventDate.getTime() <= this.clock.now().getTime()) {
       throw new ValidationError('Event date must be in the future.', [
         { field: 'eventDate', message: 'Event date must be in the future' },
       ]);
     }
+  }
 
-    const eventCode = input.eventCode.trim();
-    const existing = await this.eventRepository.findByEventCode(eventCode);
-    if (existing) {
+  private async ensureUniqueEventCode(eventCode: string, excludeEventId?: string): Promise<void> {
+    const conflict = await this.eventRepository.findByEventCode(eventCode);
+    if (conflict && conflict.id !== excludeEventId) {
       throw new ConflictError(
         `An event with code "${eventCode}" already exists.`,
         'EVENT_CODE_EXISTS',
       );
     }
+  }
+
+  async createEvent(adminId: string, input: CreateEventInput): Promise<PublicEvent> {
+    this.ensureFutureDate(input.eventDate);
+
+    const eventCode = input.eventCode.trim();
+    await this.ensureUniqueEventCode(eventCode);
 
     const created = await this.eventRepository.create({
       eventCode,
@@ -104,23 +112,13 @@ export class EventService {
       throw new NotFoundError('Event not found.', 'EVENT_NOT_FOUND');
     }
 
-    if (input.eventDate && input.eventDate.getTime() <= this.clock.now().getTime()) {
-      throw new ValidationError('Event date must be in the future.', [
-        { field: 'eventDate', message: 'Event date must be in the future' },
-      ]);
+    if (input.eventDate) {
+      this.ensureFutureDate(input.eventDate);
     }
 
-    if (input.eventCode !== undefined) {
-      const normalizedCode = input.eventCode.trim();
-      if (normalizedCode !== existing.eventCode) {
-        const conflict = await this.eventRepository.findByEventCode(normalizedCode);
-        if (conflict && conflict.id !== id) {
-          throw new ConflictError(
-            `An event with code "${normalizedCode}" already exists.`,
-            'EVENT_CODE_EXISTS',
-          );
-        }
-      }
+    const normalizedCode = input.eventCode?.trim();
+    if (normalizedCode !== undefined && normalizedCode !== existing.eventCode) {
+      await this.ensureUniqueEventCode(normalizedCode, id);
     }
 
     if (input.totalSeats !== undefined) {
@@ -133,15 +131,14 @@ export class EventService {
       }
     }
 
-    const repoInput: UpdateEventRepoInput = {
-      ...(input.eventCode !== undefined ? { eventCode: input.eventCode.trim() } : {}),
-      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
-      ...(input.venue !== undefined ? { venue: input.venue.trim() } : {}),
-      ...(input.category !== undefined ? { category: input.category } : {}),
-      ...(input.eventDate !== undefined ? { eventDate: input.eventDate } : {}),
-      ...(input.ticketPrice !== undefined ? { priceCents: toPriceCents(input.ticketPrice) } : {}),
-      ...(input.totalSeats !== undefined ? { totalSeats: input.totalSeats } : {}),
-    };
+    const repoInput: UpdateEventRepoInput = {};
+    if (normalizedCode !== undefined) repoInput.eventCode = normalizedCode;
+    if (input.name !== undefined) repoInput.name = input.name.trim();
+    if (input.venue !== undefined) repoInput.venue = input.venue.trim();
+    if (input.category !== undefined) repoInput.category = input.category;
+    if (input.eventDate !== undefined) repoInput.eventDate = input.eventDate;
+    if (input.ticketPrice !== undefined) repoInput.priceCents = toPriceCents(input.ticketPrice);
+    if (input.totalSeats !== undefined) repoInput.totalSeats = input.totalSeats;
 
     const updated = await this.eventRepository.update(id, repoInput);
     return toPublicEvent(updated);

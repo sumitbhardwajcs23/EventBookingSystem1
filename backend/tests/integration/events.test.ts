@@ -298,6 +298,23 @@ describe('Events CRUD integration', () => {
         .set('Authorization', `Bearer ${user.token}`);
       expect(afterGet.status).toBe(404);
 
+      const afterPut = await request(app)
+        .put(`/api/events/${created.body.id}`)
+        .set('Authorization', `Bearer ${admin.token}`)
+        .send({ name: 'Should Fail' });
+      expect(afterPut.status).toBe(404);
+
+      const afterDel = await request(app)
+        .delete(`/api/events/${created.body.id}`)
+        .set('Authorization', `Bearer ${admin.token}`);
+      expect(afterDel.status).toBe(404);
+
+      const afterAdd = await request(app)
+        .post(`/api/events/${created.body.id}/add-seats`)
+        .set('Authorization', `Bearer ${admin.token}`)
+        .send({ seats: 5 });
+      expect(afterAdd.status).toBe(404);
+
       const reuseCode = await request(app)
         .post('/api/events')
         .set('Authorization', `Bearer ${admin.token}`)

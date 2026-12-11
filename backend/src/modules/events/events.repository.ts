@@ -101,15 +101,8 @@ export class PrismaEventRepository implements EventRepository {
       return tx.event.update({
         where: { id },
         data: {
-          ...(input.eventCode !== undefined ? { eventCode: input.eventCode } : {}),
-          ...(input.name !== undefined ? { name: input.name } : {}),
-          ...(input.venue !== undefined ? { venue: input.venue } : {}),
-          ...(input.category !== undefined ? { category: input.category } : {}),
-          ...(input.eventDate !== undefined ? { eventDate: input.eventDate } : {}),
-          ...(input.priceCents !== undefined ? { priceCents: input.priceCents } : {}),
-          ...(input.totalSeats !== undefined
-            ? { totalSeats: input.totalSeats, seatsAvailable: nextSeatsAvailable }
-            : {}),
+          ...input,
+          ...(nextSeatsAvailable !== undefined ? { seatsAvailable: nextSeatsAvailable } : {}),
         },
       });
     });

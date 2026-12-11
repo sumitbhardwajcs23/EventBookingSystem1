@@ -4,7 +4,7 @@
 | --- | --- | --- | --- |
 | M0 | Verified | Passed (backend health + frontend Vitest smoke) | Committed |
 | M1 | Verified | Passed (29 tests; 97.89% lines, 88.23% branches) | Committed |
-| M2 | In Progress | Pending | Pending |
+| M2 | Verified | Passed (45 tests; 98.10% lines, 89.15% branches) | Committed |
 | M3 | Pending | Pending | Pending |
 | M4 | Pending | Pending | Pending |
 | M5 | Pending | Pending | Pending |

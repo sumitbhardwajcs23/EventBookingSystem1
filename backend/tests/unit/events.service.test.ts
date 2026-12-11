@@ -248,5 +248,51 @@ describe('EventService', () => {
       statusCode: 400,
       code: 'INVALID_SEAT_COUNT',
     });
+
+    await expect(service.addSeats(randomUUID(), 5)).rejects.toMatchObject({
+      statusCode: 404,
+      code: 'EVENT_NOT_FOUND',
+    });
+  });
+
+  it('throws 404 EVENT_NOT_FOUND on update/delete for missing events and rejects past date on update', async () => {
+    await expect(service.updateEvent(randomUUID(), { name: 'Nope' })).rejects.toMatchObject({
+      statusCode: 404,
+      code: 'EVENT_NOT_FOUND',
+    });
+    await expect(service.deleteEvent(randomUUID())).rejects.toMatchObject({
+      statusCode: 404,
+      code: 'EVENT_NOT_FOUND',
+    });
+
+    const created = await service.createEvent(adminId, {
+      eventCode: 'CON-UPD-FIELDS',
+      name: 'Orig',
+      venue: 'Orig Venue',
+      category: 'concert',
+      eventDate: futureDate,
+      ticketPrice: 500,
+      totalSeats: 20,
+    });
+
+    await expect(service.updateEvent(created.id, { eventDate: pastDate })).rejects.toThrow(
+      ValidationError,
+    );
+
+    const newFuture = new Date('2027-03-01T18:00:00.000Z');
+    const updated = await service.updateEvent(created.id, {
+      name: 'Updated Name',
+      venue: 'Updated Venue',
+      category: 'conference',
+      eventDate: newFuture,
+      ticketPrice: 750,
+    });
+    expect(updated).toMatchObject({
+      name: 'Updated Name',
+      venue: 'Updated Venue',
+      category: 'conference',
+      eventDate: newFuture.toISOString(),
+      ticketPrice: 750,
+    });
   });
 });
