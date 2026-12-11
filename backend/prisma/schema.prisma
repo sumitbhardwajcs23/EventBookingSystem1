@@ -12,16 +12,19 @@ enum Role {
   ADMIN
 }
 
-enum Category {
-  concert
-  conference
-  sports
-  theatre
-}
-
 enum BookingStatus {
   CONFIRMED
   CANCELLED
+}
+
+model EventCategoryConfig {
+  slug      String   @id @db.VarChar(50)
+  name      String   @db.VarChar(80)
+  isActive  Boolean  @default(true) @map("is_active")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("categories")
 }
 
 model User {
@@ -41,8 +44,13 @@ model Event {
   id             String    @id @default(uuid()) @db.Uuid
   eventCode      String    @unique @map("event_code") @db.VarChar(30)
   name           String    @db.VarChar(150)
+  description    String    @default("")
   venue          String    @db.VarChar(150)
-  category       Category
+  address        String    @default("") @db.VarChar(255)
+  city           String    @default("") @db.VarChar(100)
+  category       String    @db.VarChar(50)
+  imageUrl       String?   @map("image_url") @db.VarChar(500)
+  isFeatured     Boolean   @default(false) @map("is_featured")
   eventDate      DateTime  @map("event_date") @db.Timestamptz
   priceCents     Int       @map("price_cents")
   totalSeats     Int       @map("total_seats")
@@ -56,6 +64,7 @@ model Event {
 
   @@index([eventDate])
   @@index([category])
+  @@index([city])
   @@index([priceCents])
   @@map("events")
 }
