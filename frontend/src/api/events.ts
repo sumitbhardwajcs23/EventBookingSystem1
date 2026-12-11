@@ -13,7 +13,9 @@ export interface EventSearchParams {
   venue?: string;
   city?: string;
   category?: EventCategory | '';
+  categories?: string;
   featured?: boolean;
+  availableOnly?: boolean;
   dateFrom?: string;
   dateTo?: string;
   minPrice?: string | number;
@@ -32,8 +34,10 @@ export interface EventMutationPayload {
   address?: string;
   city?: string;
   category: EventCategory;
+  organizer?: string;
   imageUrl?: string | null;
   isFeatured?: boolean;
+  isDemo?: boolean;
   eventDate: string;
   ticketPrice: number;
   totalSeats: number;
@@ -46,7 +50,10 @@ export function hasActiveSearchFilters(params: EventSearchParams): boolean {
       params.venue ||
       params.city ||
       params.category ||
+      params.categories ||
       params.featured ||
+      params.availableOnly ||
+      params.sort === 'trending' ||
       params.dateFrom ||
       params.dateTo ||
       (params.minPrice !== undefined && params.minPrice !== '') ||
@@ -69,7 +76,9 @@ export async function fetchEvents(
     if (params.venue) cleanParams.venue = params.venue;
     if (params.city) cleanParams.city = params.city;
     if (params.category) cleanParams.category = params.category;
+    if (params.categories) cleanParams.categories = params.categories;
     if (params.featured) cleanParams.featured = true;
+    if (params.availableOnly) cleanParams.availableOnly = true;
     if (params.dateFrom) cleanParams.dateFrom = params.dateFrom;
     if (params.dateTo) cleanParams.dateTo = params.dateTo;
     if (params.minPrice !== undefined && params.minPrice !== '') {

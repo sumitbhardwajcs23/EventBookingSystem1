@@ -5,6 +5,7 @@ import type {
   BookingItem,
   CategoryItem,
   EventItem,
+  PromotionItem,
   UserProfile,
 } from '../types/api';
 
@@ -25,13 +26,37 @@ export const mockAdminUser: UserProfile = {
 };
 
 const defaultCategories = (): CategoryItem[] => [
-  { slug: 'concert', name: 'Concerts', isActive: true, sortOrder: 1 },
+  { slug: 'concert', name: 'Music & Concerts', isActive: true, sortOrder: 1 },
   { slug: 'sports', name: 'Sports', isActive: true, sortOrder: 2 },
   { slug: 'theatre', name: 'Theatre', isActive: true, sortOrder: 3 },
-  { slug: 'conference', name: 'Conferences', isActive: true, sortOrder: 4 },
-  { slug: 'movies', name: 'Movies & Shows', isActive: true, sortOrder: 5 },
-  { slug: 'arts', name: 'Arts & Culture', isActive: true, sortOrder: 6 },
-  { slug: 'others', name: 'Others', isActive: true, sortOrder: 7 },
+  { slug: 'comedy', name: 'Comedy', isActive: true, sortOrder: 4 },
+  { slug: 'conference', name: 'Conferences', isActive: true, sortOrder: 5 },
+  { slug: 'festivals', name: 'Festivals', isActive: true, sortOrder: 6 },
+  { slug: 'workshops', name: 'Workshops', isActive: true, sortOrder: 7 },
+  { slug: 'arts', name: 'Arts & Culture', isActive: true, sortOrder: 8 },
+];
+
+const defaultPromotions = (): PromotionItem[] => [
+  {
+    id: 'p1111111-1111-4111-8111-111111111111',
+    code: 'EARLYBIRD15',
+    title: 'Early Bird Tickets',
+    description: 'Demo promotion showcasing early-access tier allocation.',
+    badgeText: 'EARLY BIRD',
+    discountLabel: 'Demo Offer · Limited Allocation',
+    minTickets: 1,
+    isDemo: true,
+  },
+  {
+    id: 'p2222222-2222-4222-8222-222222222222',
+    code: 'GROUP4PACK',
+    title: 'Group Booking Privilege',
+    description: 'Reserve 4 or more consecutive seats together.',
+    badgeText: 'GROUP BOOKING',
+    discountLabel: 'Demo Offer · 4+ Tickets',
+    minTickets: 4,
+    isDemo: true,
+  },
 ];
 
 const defaultEvents = (): EventItem[] => [
@@ -44,12 +69,15 @@ const defaultEvents = (): EventItem[] => [
     address: 'Bhishma Pitamah Marg, Pragati Vihar, New Delhi',
     city: 'Delhi',
     category: 'concert',
-    imageUrl: '/images/event-concert.jpg',
+    organizer: 'Soundwave Touring India',
+    imageUrl: '/images/event-rock.jpg',
     isFeatured: true,
+    isDemo: true,
     eventDate: new Date(Date.now() + 14 * 86400_000).toISOString(),
     ticketPrice: 1499,
     totalSeats: 200,
     seatsAvailable: 137,
+    seatsSold: 63,
   },
   {
     id: 'e2222222-2222-4222-8222-222222222222',
@@ -60,12 +88,72 @@ const defaultEvents = (): EventItem[] => [
     address: '1 Copernicus Marg, Mandi House, New Delhi',
     city: 'Delhi',
     category: 'concert',
+    organizer: 'Ruhaniyat Collective',
     imageUrl: '/images/event-sufi.jpg',
     isFeatured: true,
+    isDemo: true,
     eventDate: new Date(Date.now() + 7 * 86400_000).toISOString(),
     ticketPrice: 999,
     totalSeats: 10,
     seatsAvailable: 5,
+    seatsSold: 5,
+  },
+  {
+    id: 'e5555555-5555-4555-8555-555555555555',
+    eventCode: 'SPT-001',
+    name: 'International Cricket Championship',
+    description: 'Floodlit T20 stadium clash between top international squads.',
+    venue: 'Eden Gardens, Kolkata',
+    address: 'Maidan, B.B.D. Bagh, Kolkata',
+    city: 'Kolkata',
+    category: 'sports',
+    organizer: 'Premier Cricket Board',
+    imageUrl: '/images/event-sports.jpg',
+    isFeatured: true,
+    isDemo: true,
+    eventDate: new Date(Date.now() + 12 * 86400_000).toISOString(),
+    ticketPrice: 799,
+    totalSeats: 1000,
+    seatsAvailable: 740,
+    seatsSold: 260,
+  },
+  {
+    id: 'e6666666-6666-4666-8666-666666666666',
+    eventCode: 'CMD-001',
+    name: 'Stand-up Comedy Special',
+    description: '90-minute live observational stand-up comedy showcase.',
+    venue: 'The Habitat, Mumbai',
+    address: 'Khar West, Mumbai',
+    city: 'Mumbai',
+    category: 'comedy',
+    organizer: 'LaughTrack Live',
+    imageUrl: '/images/event-comedy.jpg',
+    isFeatured: true,
+    isDemo: true,
+    eventDate: new Date(Date.now() + 9 * 86400_000).toISOString(),
+    ticketPrice: 699,
+    totalSeats: 160,
+    seatsAvailable: 118,
+    seatsSold: 42,
+  },
+  {
+    id: 'e7777777-7777-4777-8777-777777777777',
+    eventCode: 'CNF-001',
+    name: 'India Technology Summit',
+    description: 'Flagship engineering, AI systems, and cloud architecture summit.',
+    venue: 'Bharat Mandapam, Delhi',
+    address: 'Pragati Maidan, New Delhi',
+    city: 'Delhi',
+    category: 'conference',
+    organizer: 'TechIndia Guild',
+    imageUrl: '/images/event-conference.jpg',
+    isFeatured: true,
+    isDemo: true,
+    eventDate: new Date(Date.now() + 20 * 86400_000).toISOString(),
+    ticketPrice: 1499,
+    totalSeats: 500,
+    seatsAvailable: 380,
+    seatsSold: 120,
   },
   {
     id: 'e3333333-3333-4333-8333-333333333333',
@@ -76,12 +164,15 @@ const defaultEvents = (): EventItem[] => [
     address: 'Mathuradas Mills Compound, Lower Parel, Mumbai',
     city: 'Mumbai',
     category: 'concert',
+    organizer: 'Blue Note Sessions',
     imageUrl: '/images/event-concert.jpg',
     isFeatured: false,
+    isDemo: true,
     eventDate: new Date(Date.now() + 10 * 86400_000).toISOString(),
     ticketPrice: 1200,
     totalSeats: 50,
     seatsAvailable: 0,
+    seatsSold: 50,
   },
   {
     id: 'e4444444-4444-4444-8444-444444444444',
@@ -92,12 +183,15 @@ const defaultEvents = (): EventItem[] => [
     address: '20 Janki Kutir, Juhu Church Rd, Mumbai',
     city: 'Mumbai',
     category: 'theatre',
+    organizer: 'Motley Stage Guild',
     imageUrl: '/images/event-theatre.jpg',
     isFeatured: false,
+    isDemo: true,
     eventDate: new Date(Date.now() - 3600_000).toISOString(),
     ticketPrice: 800,
     totalSeats: 80,
     seatsAvailable: 12,
+    seatsSold: 68,
   },
 ];
 
@@ -125,12 +219,16 @@ export const mockDb = {
   events: defaultEvents(),
   bookings: defaultBookings(),
   categories: defaultCategories(),
+  promotions: defaultPromotions(),
+  newsletterEmails: new Set<string>(),
 };
 
 export function resetMockDb(): void {
   mockDb.events = defaultEvents();
   mockDb.bookings = defaultBookings();
   mockDb.categories = defaultCategories();
+  mockDb.promotions = defaultPromotions();
+  mockDb.newsletterEmails = new Set<string>();
 }
 
 export const handlers = [
@@ -225,6 +323,26 @@ export const handlers = [
     return HttpResponse.json(cat);
   }),
 
+  http.get(`${API_BASE}/promotions`, () => {
+    return HttpResponse.json({ data: mockDb.promotions });
+  }),
+
+  http.post(`${API_BASE}/newsletter/subscribe`, async ({ request }) => {
+    const body = (await request.json()) as { email: string };
+    const normalized = body.email.trim().toLowerCase();
+    const alreadySubscribed = mockDb.newsletterEmails.has(normalized);
+    mockDb.newsletterEmails.add(normalized);
+    return HttpResponse.json(
+      {
+        id: 'n1111111-1111-4111-8111-111111111111',
+        email: normalized,
+        subscribedAt: new Date().toISOString(),
+        alreadySubscribed,
+      },
+      { status: alreadySubscribed ? 200 : 201 },
+    );
+  }),
+
   http.get(`${API_BASE}/events/cities`, () => {
     const cities = Array.from(
       new Set(mockDb.events.map((e) => e.city).filter(Boolean)),
@@ -236,13 +354,15 @@ export const handlers = [
     const url = new URL(request.url);
     const page = Number(url.searchParams.get('page') ?? '1');
     const limit = Number(url.searchParams.get('limit') ?? '12');
-    const items = mockDb.events.slice((page - 1) * limit, page * limit);
+    const availableOnly = url.searchParams.get('availableOnly') === 'true';
+    const base = availableOnly ? mockDb.events.filter((e) => e.seatsAvailable > 0) : mockDb.events;
+    const items = base.slice((page - 1) * limit, page * limit);
     return HttpResponse.json({
       data: items,
       page,
       limit,
-      total: mockDb.events.length,
-      totalPages: Math.max(1, Math.ceil(mockDb.events.length / limit)),
+      total: base.length,
+      totalPages: Math.max(1, Math.ceil(base.length / limit)),
     });
   }),
 
@@ -250,8 +370,14 @@ export const handlers = [
     const url = new URL(request.url);
     const q = url.searchParams.get('q')?.toLowerCase() ?? '';
     const category = url.searchParams.get('category') ?? '';
+    const categories = (url.searchParams.get('categories') ?? '')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
     const city = url.searchParams.get('city')?.toLowerCase() ?? '';
     const featured = url.searchParams.get('featured') === 'true';
+    const availableOnly = url.searchParams.get('availableOnly') === 'true';
+    const sort = url.searchParams.get('sort') ?? 'date';
     const minPrice = url.searchParams.get('minPrice');
     const maxPrice = url.searchParams.get('maxPrice');
 
@@ -260,17 +386,24 @@ export const handlers = [
         q &&
         !e.name.toLowerCase().includes(q) &&
         !e.venue.toLowerCase().includes(q) &&
-        !e.city.toLowerCase().includes(q)
+        !e.city.toLowerCase().includes(q) &&
+        !(e.organizer ?? '').toLowerCase().includes(q)
       ) {
         return false;
       }
-      if (category && e.category !== category) return false;
+      if (categories.length > 0 && !categories.includes(e.category.toLowerCase())) return false;
+      if (categories.length === 0 && category && e.category !== category) return false;
       if (city && e.city.toLowerCase() !== city) return false;
       if (featured && !e.isFeatured) return false;
+      if (availableOnly && e.seatsAvailable <= 0) return false;
       if (minPrice && e.ticketPrice < Number(minPrice)) return false;
       if (maxPrice && e.ticketPrice > Number(maxPrice)) return false;
       return true;
     });
+
+    if (sort === 'trending') {
+      filtered.sort((a, b) => (b.seatsSold ?? 0) - (a.seatsSold ?? 0));
+    }
 
     return HttpResponse.json({
       data: filtered,
@@ -308,6 +441,7 @@ export const handlers = [
       );
     }
     event.seatsAvailable -= body.tickets;
+    event.seatsSold = (event.seatsSold ?? 0) + body.tickets;
     const booking: BookingItem = {
       id: `b-${Date.now()}`,
       eventId: event.id,
@@ -407,10 +541,13 @@ export const handlers = [
       description: body.description ?? '',
       address: body.address ?? '',
       city: body.city ?? '',
+      organizer: body.organizer ?? 'StagePass Live',
       imageUrl: body.imageUrl ?? null,
       isFeatured: Boolean(body.isFeatured),
+      isDemo: Boolean(body.isDemo),
       id: `e-${Date.now()}`,
       seatsAvailable: body.totalSeats,
+      seatsSold: 0,
     };
     mockDb.events.push(created);
     return HttpResponse.json(created, { status: 201 });

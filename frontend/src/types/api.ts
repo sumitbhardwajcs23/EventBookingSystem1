@@ -2,7 +2,7 @@ export type UserRole = 'USER' | 'ADMIN';
 
 export type EventCategory = string;
 
-export type EventSortOption = 'date' | '-date' | 'price' | '-price';
+export type EventSortOption = 'date' | '-date' | 'price' | '-price' | 'trending';
 
 export type BookingStatus = 'confirmed' | 'cancelled';
 
@@ -35,12 +35,33 @@ export interface EventItem {
   address: string;
   city: string;
   category: EventCategory;
+  organizer?: string;
   imageUrl: string | null;
   isFeatured: boolean;
+  isDemo?: boolean;
   eventDate: string;
   ticketPrice: number;
   totalSeats: number;
   seatsAvailable: number;
+  seatsSold?: number;
+}
+
+export interface PromotionItem {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  badgeText: string;
+  discountLabel: string;
+  minTickets: number;
+  isDemo: boolean;
+}
+
+export interface NewsletterSubscribeResponse {
+  id: string;
+  email: string;
+  subscribedAt: string;
+  alreadySubscribed: boolean;
 }
 
 export interface BookingItem {
