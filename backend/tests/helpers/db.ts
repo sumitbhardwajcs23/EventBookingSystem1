@@ -1,0 +1,18 @@
+import { PrismaClient } from '@prisma/client';
+
+export function createTestPrisma(): PrismaClient {
+  const url =
+    process.env.TEST_DATABASE_URL ??
+    process.env.DATABASE_URL ??
+    'postgresql://postgres:postgres@localhost:5432/ticketing_test';
+
+  return new PrismaClient({
+    datasources: {
+      db: { url },
+    },
+  });
+}
+
+export async function resetDatabase(prisma: PrismaClient): Promise<void> {
+  await prisma.$executeRawUnsafe('TRUNCATE TABLE "users" RESTART IDENTITY CASCADE');
+}

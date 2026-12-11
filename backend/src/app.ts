@@ -8,7 +8,11 @@ import { errorHandler } from './middleware/errorHandler';
 import { requestIdMiddleware } from './middleware/requestId';
 import { logger } from './utils/logger';
 
-export function createApp() {
+export interface CreateAppOptions {
+  authRateLimitMax?: number;
+}
+
+export function createApp(_options: CreateAppOptions = {}) {
   const app = express();
 
   app.use(requestIdMiddleware);
