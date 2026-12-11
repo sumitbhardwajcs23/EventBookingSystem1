@@ -1,7 +1,12 @@
 import type { Clock } from '../../domain/clock';
 import { ConflictError, NotFoundError, ValidationError } from '../../domain/errors';
-import type { EventCategory } from '../../domain/types';
-import type { EventRecord, EventRepository, UpdateEventRepoInput } from './events.repository';
+import type { EventCategory, PaginatedResult, UserRole } from '../../domain/types';
+import type {
+  EventRecord,
+  EventRepository,
+  EventSortOption,
+  UpdateEventRepoInput,
+} from './events.repository';
 
 export interface PublicEvent {
   id: string;
@@ -33,6 +38,24 @@ export interface UpdateEventInput {
   eventDate?: Date;
   ticketPrice?: number;
   totalSeats?: number;
+}
+
+export interface ListEventsInput {
+  page?: number;
+  limit?: number;
+  sort?: EventSortOption;
+}
+
+export interface SearchEventsInput extends ListEventsInput {
+  q?: string;
+  name?: string;
+  venue?: string;
+  category?: EventCategory;
+  dateFrom?: Date;
+  dateTo?: Date;
+  minPrice?: number;
+  maxPrice?: number;
+  includePast?: boolean;
 }
 
 export function toPublicEvent(event: EventRecord): PublicEvent {
@@ -166,5 +189,16 @@ export class EventService {
       throw new NotFoundError('Event not found.', 'EVENT_NOT_FOUND');
     }
     return toPublicEvent(updated);
+  }
+
+  async listUpcomingEvents(_input: ListEventsInput): Promise<PaginatedResult<PublicEvent>> {
+    throw new Error('Not implemented');
+  }
+
+  async searchEvents(
+    _input: SearchEventsInput,
+    _callerRole: UserRole,
+  ): Promise<PaginatedResult<PublicEvent>> {
+    throw new Error('Not implemented');
   }
 }

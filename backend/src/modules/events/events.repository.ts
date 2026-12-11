@@ -40,6 +40,29 @@ export interface UpdateEventRepoInput {
   totalSeats?: number;
 }
 
+export type EventSortOption = 'date' | '-date' | 'price' | '-price';
+
+export interface EventSearchQuery {
+  q?: string;
+  name?: string;
+  venue?: string;
+  category?: EventCategory;
+  dateFrom?: Date;
+  dateTo?: Date;
+  minPriceCents?: number;
+  maxPriceCents?: number;
+  includePast: boolean;
+  now: Date;
+  page: number;
+  limit: number;
+  sort: EventSortOption;
+}
+
+export interface EventSearchResult {
+  items: EventRecord[];
+  total: number;
+}
+
 export interface EventRepository {
   findById(id: string): Promise<EventRecord | null>;
   findByEventCode(eventCode: string): Promise<EventRecord | null>;
@@ -47,6 +70,7 @@ export interface EventRepository {
   update(id: string, input: UpdateEventRepoInput): Promise<EventRecord>;
   softDelete(id: string, deletedAt: Date): Promise<void>;
   addSeats(id: string, seats: number): Promise<EventRecord | null>;
+  search(query: EventSearchQuery): Promise<EventSearchResult>;
 }
 
 export class PrismaEventRepository implements EventRepository {
@@ -129,5 +153,9 @@ export class PrismaEventRepository implements EventRepository {
     }
 
     return this.findById(id);
+  }
+
+  async search(_query: EventSearchQuery): Promise<EventSearchResult> {
+    throw new Error('Not implemented');
   }
 }

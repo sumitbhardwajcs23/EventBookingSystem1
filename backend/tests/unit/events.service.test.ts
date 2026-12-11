@@ -5,6 +5,7 @@ import type {
   CreateEventRepoInput,
   EventRecord,
   EventRepository,
+  EventSearchResult,
   UpdateEventRepoInput,
 } from '../../src/modules/events/events.repository';
 import { EventService } from '../../src/modules/events/events.service';
@@ -84,6 +85,10 @@ class InMemoryEventRepository implements EventRepository {
     existing.seatsAvailable += seats;
     existing.updatedAt = new Date();
     return { ...existing };
+  }
+
+  async search(): Promise<EventSearchResult> {
+    return { items: [], total: 0 };
   }
 }
 
