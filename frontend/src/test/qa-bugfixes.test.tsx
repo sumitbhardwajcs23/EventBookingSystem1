@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { App } from '../App';
 import { getEventBannerUrl } from '../utils/format';
-import { mockDb, server } from './mswServer';
+import { mockDb, mockRegularUser, server } from './mswServer';
 
 describe('QA Remediation — Priority 1 Regression Tests (BUG 1 & BUG 2)', () => {
   it('BUG 1: clicking Offers in navbar navigates to /offers, supports direct load, and handles empty offers + ?category=Offers without bouncing to /', async () => {
@@ -211,5 +211,62 @@ describe('QA Remediation — Priority 3 Regression Tests (BUG 6, BUG 7, BUG 8, B
     const catNav = await screen.findByLabelText(/event categories/i);
     const listRow = catNav.firstElementChild as HTMLElement;
     expect(listRow).toHaveClass('flex-nowrap', 'overflow-x-auto', 'whitespace-nowrap', 'no-scrollbar');
+  });
+
+  it('NAV ACTIVE INDICATOR: shows high-contrast active indicator only on matching link for Concerts, Sports, Theatre, Explore Events, and My Bookings', async () => {
+    const scenarios: Array<{
+      url: string;
+      expectedActive: RegExp;
+      expectedInactive: RegExp[];
+    }> = [
+      {
+        url: '/events?category=concert',
+        expectedActive: /^concerts$/i,
+        expectedInactive: [/^explore events$/i, /^sports$/i, /^theatre$/i],
+      },
+      {
+        url: '/events?category=sports',
+        expectedActive: /^sports$/i,
+        expectedInactive: [/^explore events$/i, /^concerts$/i, /^theatre$/i],
+      },
+      {
+        url: '/events?category=theatre',
+        expectedActive: /^theatre$/i,
+        expectedInactive: [/^explore events$/i, /^concerts$/i, /^sports$/i],
+      },
+      {
+        url: '/events',
+        expectedActive: /^explore events$/i,
+        expectedInactive: [/^concerts$/i, /^sports$/i, /^theatre$/i],
+      },
+    ];
+
+    for (const s of scenarios) {
+      window.history.pushState({}, '', s.url);
+      const { unmount } = render(<App />);
+      const nav = screen.getByRole('navigation', { name: /primary navigation/i });
+
+      const activeLink = within(nav).getByRole('link', { name: s.expectedActive });
+      expect(activeLink).toHaveAttribute('aria-current', 'page');
+      expect(activeLink).toHaveClass('bg-primary-50', 'text-primary-700', 'font-semibold');
+
+      for (const inactivePattern of s.expectedInactive) {
+        const inactiveLink = within(nav).getByRole('link', { name: inactivePattern });
+        expect(inactiveLink).not.toHaveAttribute('aria-current', 'page');
+        expect(inactiveLink).not.toHaveClass('bg-primary-50');
+      }
+      unmount();
+    }
+
+    localStorage.setItem(
+      'stagepass_auth',
+      JSON.stringify({ token: 'mock-user-jwt', user: mockRegularUser }),
+    );
+    window.history.pushState({}, '', '/my-bookings');
+    render(<App />);
+    const nav = screen.getByRole('navigation', { name: /primary navigation/i });
+    const myBookingsLink = await within(nav).findByRole('link', { name: /^my bookings$/i });
+    expect(myBookingsLink).toHaveAttribute('aria-current', 'page');
+    expect(myBookingsLink).toHaveClass('bg-primary-50', 'text-primary-700', 'font-semibold');
   });
 });
