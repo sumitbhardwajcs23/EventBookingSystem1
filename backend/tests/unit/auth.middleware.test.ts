@@ -81,6 +81,34 @@ describe('Auth middleware (authenticate & requireRole)', () => {
     expect(res.body.error.code).toBe('FORBIDDEN');
   });
 
+  it('returns 401 UNAUTHENTICATED when Bearer token is empty or claims are invalid', async () => {
+    const emptyTokenErr = await new Promise<unknown>((resolve) => {
+      const fakeReq = { header: () => 'Bearer   ' } as unknown as express.Request;
+      authenticate(fakeReq, {} as express.Response, (err?: unknown) => resolve(err));
+    });
+    expect(emptyTokenErr).toMatchObject({ statusCode: 401, code: 'UNAUTHENTICATED' });
+
+    const badClaims = jwt.sign({ sub: 123, role: 'SUPERADMIN' }, secret, {
+      algorithm: 'HS256',
+      expiresIn: '1h',
+    });
+    const badClaimsRes = await request(buildTestApp())
+      .get('/protected')
+      .set('Authorization', `Bearer ${badClaims}`);
+    expect(badClaimsRes.status).toBe(401);
+    expect(badClaimsRes.body.error.code).toBe('UNAUTHENTICATED');
+  });
+
+  it('returns 401 UNAUTHENTICATED when requireRole is invoked without authenticate', async () => {
+    const app = express();
+    app.get('/no-auth', requireRole('ADMIN'), (_req, res) => res.json({ ok: true }));
+    app.use(errorHandler);
+
+    const res = await request(app).get('/no-auth');
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('UNAUTHENTICATED');
+  });
+
   it('allows ADMIN to access an ADMIN endpoint', async () => {
     const token = jwt.sign({ sub: 'admin-1', role: 'ADMIN' }, secret, {
       algorithm: 'HS256',

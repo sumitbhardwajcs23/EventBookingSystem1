@@ -144,5 +144,19 @@ describe('AuthService', () => {
         (wrongPasswordErr as UnauthorizedError).message,
       );
     });
+
+    it('supports numeric/minute expiry strings and defaults invalid expiry strings to 3600s', async () => {
+      const secService = new AuthService(userRepo, jwtSecret, '120', 10);
+      const secRes = await secService.login({ email: 'asha@example.com', password: 'Password1' });
+      expect(secRes.expiresIn).toBe(120);
+
+      const minuteService = new AuthService(userRepo, jwtSecret, '30m', 10);
+      const minRes = await minuteService.login({ email: 'asha@example.com', password: 'Password1' });
+      expect(minRes.expiresIn).toBe(1800);
+
+      const fallbackService = new AuthService(userRepo, jwtSecret, 'invalid', 10);
+      const fbRes = await fallbackService.login({ email: 'asha@example.com', password: 'Password1' });
+      expect(fbRes.expiresIn).toBe(3600);
+    });
   });
 });

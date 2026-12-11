@@ -38,20 +38,19 @@ function toPublicUser(user: UserRecord): PublicUser {
 }
 
 function parseExpiresInSeconds(expiresIn: string): number {
-  const trimmed = expiresIn.trim();
-  const match = /^(\d+)([smhd])?$/i.exec(trimmed);
-  if (!match || !match[1]) {
+  const match = /^(\d+)([smhd])?$/i.exec(expiresIn.trim());
+  if (!match?.[1]) {
     return 3600;
   }
   const value = Number(match[1]);
-  const unit = (match[2] ?? 's').toLowerCase();
-  const multipliers: Record<string, number> = {
+  const unit = (match[2] ?? 's').toLowerCase() as 's' | 'm' | 'h' | 'd';
+  const multipliers: Record<'s' | 'm' | 'h' | 'd', number> = {
     s: 1,
     m: 60,
     h: 3600,
     d: 86400,
   };
-  return value * (multipliers[unit] ?? 1);
+  return value * multipliers[unit];
 }
 
 export class AuthService {
