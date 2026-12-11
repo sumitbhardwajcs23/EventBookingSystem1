@@ -1,6 +1,7 @@
 import type { Clock } from '../../domain/clock';
+import { ValidationError } from '../../domain/errors';
 import type { BookingStatus, PaginatedResult } from '../../domain/types';
-import type { BookingRepository } from './bookings.repository';
+import type { BookingRepository, BookingWithEventRecord } from './bookings.repository';
 
 export interface PublicBooking {
   id: string;
@@ -26,20 +27,86 @@ export interface GetMyBookingsInput {
   limit?: number;
 }
 
+function centsToDecimal(cents: number): number {
+  return Number((cents / 100).toFixed(2));
+}
+
+export function toPublicBooking(record: BookingWithEventRecord, now: Date): PublicBooking {
+  const status: BookingStatus = record.status === 'CONFIRMED' ? 'confirmed' : 'cancelled';
+  const canCancel =
+    record.status === 'CONFIRMED' && now.getTime() < record.event.eventDate.getTime();
+
+  return {
+    id: record.id,
+    eventId: record.eventId,
+    event: {
+      name: record.event.name,
+      venue: record.event.venue,
+      eventDate: record.event.eventDate.toISOString(),
+      eventCode: record.event.eventCode,
+    },
+    tickets: record.tickets,
+    unitPrice: centsToDecimal(record.unitPriceCents),
+    totalPrice: centsToDecimal(record.totalPriceCents),
+    bookedAt: record.bookedAt.toISOString(),
+    status,
+    cancelledAt: record.cancelledAt ? record.cancelledAt.toISOString() : null,
+    canCancel,
+  };
+}
+
 export class BookingService {
   constructor(
     private readonly bookingRepository: BookingRepository,
     private readonly clock: Clock,
   ) {}
 
-  async bookTickets(_userId: string, _eventId: string, _tickets: number): Promise<PublicBooking> {
-    throw new Error('Not implemented');
+  async bookTickets(userId: string, eventId: string, tickets: number): Promise<PublicBooking> {
+    if (!Number.isInteger(tickets) || tickets < 1) {
+      throw new ValidationError(
+        'Ticket count must be an integer greater than or equal to 1.',
+        [{ field: 'tickets', message: 'Tickets must be an integer >= 1' }],
+        'INVALID_TICKET_COUNT',
+      );
+    }
+
+    const now = this.clock.now();
+    const created = await this.bookingRepository.createBookingAtomic({
+      userId,
+      eventId,
+      tickets,
+      now,
+    });
+
+    return toPublicBooking(created, now);
   }
 
   async getMyBookings(
-    _userId: string,
-    _input: GetMyBookingsInput,
+    userId: string,
+    input: GetMyBookingsInput,
   ): Promise<PaginatedResult<PublicBooking>> {
-    throw new Error('Not implemented');
+    const page = input.page ?? 1;
+    const limit = Math.min(Math.max(input.limit ?? 12, 1), 50);
+    const dbStatus = input.status
+      ? input.status === 'confirmed'
+        ? 'CONFIRMED'
+        : 'CANCELLED'
+      : undefined;
+
+    const result = await this.bookingRepository.findByUser({
+      userId,
+      page,
+      limit,
+      ...(dbStatus ? { status: dbStatus } : {}),
+    });
+
+    const now = this.clock.now();
+    return {
+      data: result.items.map((item) => toPublicBooking(item, now)),
+      page,
+      limit,
+      total: result.total,
+      totalPages: Math.ceil(result.total / limit),
+    };
   }
 }
