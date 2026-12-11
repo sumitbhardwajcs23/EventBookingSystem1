@@ -1,17 +1,20 @@
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { createApp } from '../../src/app';
+import { createContainer } from '../../src/container';
 import { createTestPrisma, resetDatabase } from '../helpers/db';
 
 describe('Auth endpoints integration', () => {
   const prisma = createTestPrisma();
-  const app = createApp();
+  const container = createContainer();
+  const app = createApp({ container });
 
   beforeEach(async () => {
     await resetDatabase(prisma);
   });
 
   afterAll(async () => {
+    await container.prisma.$disconnect();
     await prisma.$disconnect();
   });
 
@@ -148,7 +151,7 @@ describe('Auth endpoints integration', () => {
 
   describe('Rate limiting on /api/auth/*', () => {
     it('returns 429 RATE_LIMITED after 10 attempts per minute per IP', async () => {
-      const limitedApp = createApp({ authRateLimitMax: 10 });
+      const limitedApp = createApp({ container, authRateLimitMax: 10 });
 
       for (let i = 0; i < 10; i++) {
         await request(limitedApp).post('/api/auth/login').send({

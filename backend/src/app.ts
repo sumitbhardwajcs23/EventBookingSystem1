@@ -3,16 +3,23 @@ import express from 'express';
 import helmet from 'helmet';
 import pinoHttp from 'pino-http';
 import { config } from './config';
+import { createContainer, type Container } from './container';
 import { NotFoundError } from './domain/errors';
 import { errorHandler } from './middleware/errorHandler';
 import { requestIdMiddleware } from './middleware/requestId';
+import { createAuthRouter } from './modules/auth/auth.routes';
 import { logger } from './utils/logger';
 
 export interface CreateAppOptions {
+  container?: Container;
   authRateLimitMax?: number;
 }
 
-export function createApp(_options: CreateAppOptions = {}) {
+export function createApp(options: CreateAppOptions = {}) {
+  const container = options.container ?? createContainer();
+  const authRateLimitMax =
+    options.authRateLimitMax ?? (config.NODE_ENV === 'test' ? 1000 : 10);
+
   const app = express();
 
   app.use(requestIdMiddleware);
@@ -37,6 +44,8 @@ export function createApp(_options: CreateAppOptions = {}) {
   app.get('/api/health', (_req, res) => {
     res.status(200).json({ status: 'ok' });
   });
+
+  app.use('/api/auth', createAuthRouter(container.authController, authRateLimitMax));
 
   app.use((_req, _res, next) => {
     next(new NotFoundError('Endpoint not found', 'NOT_FOUND'));
