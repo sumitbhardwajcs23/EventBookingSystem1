@@ -36,7 +36,7 @@ export function HomePage() {
 
   const popularQuery = useQuery({
     queryKey: ['events', 'popular'],
-    queryFn: () => fetchEvents({ page: 1, limit: 5, sort: 'date' }),
+    queryFn: () => fetchEvents({ featured: true, page: 1, limit: 5, sort: 'date' }),
   });
 
   const handleBookClick = (event: EventItem) => {
