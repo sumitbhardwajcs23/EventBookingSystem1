@@ -1,12 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { getApiErrorMessage } from '../../api/client';
 import { createEventApi, updateEventApi } from '../../api/events';
 import { useToast } from '../../context/ToastContext';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import type { EventItem } from '../../types/api';
 
 const eventFormSchema = z.object({
@@ -36,6 +37,7 @@ interface EventFormModalProps {
 export function EventFormModal({ open, event, onClose }: EventFormModalProps) {
   const isEditing = Boolean(event);
   const [serverError, setServerError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
   const { showToast } = useToast();
 
@@ -112,6 +114,10 @@ export function EventFormModal({ open, event, onClose }: EventFormModalProps) {
     },
   });
 
+  useFocusTrap(dialogRef, open, () => {
+    if (!mutation.isPending) onClose();
+  });
+
   if (!open) return null;
 
   const inputClass =
@@ -123,6 +129,7 @@ export function EventFormModal({ open, event, onClose }: EventFormModalProps) {
       role="presentation"
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="event-form-title"

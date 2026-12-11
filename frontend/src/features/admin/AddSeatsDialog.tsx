@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getApiErrorMessage } from '../../api/client';
 import { addSeatsApi } from '../../api/events';
 import { useToast } from '../../context/ToastContext';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import type { EventItem } from '../../types/api';
 
 interface AddSeatsDialogProps {
@@ -14,6 +15,7 @@ interface AddSeatsDialogProps {
 export function AddSeatsDialog({ event, onClose }: AddSeatsDialogProps) {
   const [seatsInput, setSeatsInput] = useState('10');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
   const { showToast } = useToast();
 
@@ -37,6 +39,10 @@ export function AddSeatsDialog({ event, onClose }: AddSeatsDialogProps) {
     },
   });
 
+  useFocusTrap(dialogRef, Boolean(event), () => {
+    if (!mutation.isPending) onClose();
+  });
+
   if (!event) return null;
 
   const handleSubmit = (e: FormEvent) => {
@@ -56,6 +62,7 @@ export function AddSeatsDialog({ event, onClose }: AddSeatsDialogProps) {
       role="presentation"
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-seats-title"

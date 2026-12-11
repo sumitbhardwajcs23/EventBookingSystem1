@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Minus, Plus, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { bookTicketsApi } from '../../api/bookings';
 import { getApiErrorMessage } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import type { EventItem } from '../../types/api';
 import { formatCurrency, formatEventDate } from '../../utils/format';
 
@@ -15,6 +16,7 @@ interface BookingModalProps {
 export function BookingModal({ event, onClose }: BookingModalProps) {
   const [tickets, setTickets] = useState(1);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
   const { showToast } = useToast();
 
@@ -41,16 +43,9 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
     },
   });
 
-  useEffect(() => {
-    if (!event) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !mutation.isPending) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [event, mutation.isPending, onClose]);
+  useFocusTrap(dialogRef, Boolean(event), () => {
+    if (!mutation.isPending) onClose();
+  });
 
   if (!event) return null;
 
@@ -63,6 +58,7 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
       role="presentation"
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="booking-modal-title"
