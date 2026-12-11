@@ -8,10 +8,13 @@ A full-stack, Test-Driven Development (TDD) Event Ticket Booking System built wi
 
 - **Authentication & RBAC**: User registration (forced `USER` role, case-insensitive unique email, bcrypt password hashing cost ≥ 10, strength validation) and HS256 JWT login, protected routes, `ADMIN` role guards, and 10 req/min rate limiting on `/api/auth/*`.
 - **Event Management (Admin)**: Create, partial update, soft delete (preserving booking history and reserving `eventCode`), and atomic `add-seats` operations with PostgreSQL `CHECK` constraints (`price_cents >= 0`, `total_seats >= 0`, `0 <= seats_available <= total_seats`).
-- **Event Discovery & Search**: Upcoming events paginated and sorted by date/price; combinable search filters (`q`, `name`, `venue`, `category`, `dateFrom`, `dateTo`, `minPrice`, `maxPrice`, plus admin-only `includePast=true`) backed by PostgreSQL `pg_trgm` GIN indexes.
+- **Public Event Discovery & Search**: Guests can browse upcoming events (`/`, `/events`, `/events/:id`) without logging in. Includes hero search, 7 category shortcuts (`Concerts`, `Sports`, `Theatre`, `Conferences`, `Movies & Shows`, `Arts & Culture`, `Others`), city filter, date/price ranges, sorting, and `pg_trgm` GIN indexes (`includePast=true` requires `ADMIN`).
+- **Auth-Gated Booking & Redirect Preservation**: Clicking `Book Now` as a guest redirects to `/login?redirect=/events/:id&tickets=N` (or `/register` / `/signup`) preserving selected event and ticket quantity across sign-in.
+- **Admin Control Center**: Create/edit/soft-delete events (`/admin`, `/admin/events/new`, `/admin/events/:id/edit`), add seats, view platform statistics (`GET /api/admin/stats`), inspect all customer bookings (`GET /api/admin/bookings`), and manage dynamic event categories (`POST/PATCH /api/categories`).
+- **StagePass Light/Dark Commercial UI**: StagePass ticket-inspired brand identity with light white/navy/electric-blue default theme plus dark mode toggle, responsive mobile navigation, event detail pages, skeleton loaders, toast notifications, and accessible modal focus traps.
 - **Concurrency-Safe Booking Engine**: Atomic conditional `UPDATE` inside a Prisma transaction prevents overselling under parallel load; snapshots booking-time `unitPrice` and `totalPrice`.
 - **Atomic Cancellation**: `SELECT ... FOR UPDATE` row-level lock prevents double-cancellation seat inflation; enforces ownership (`403 NOT_BOOKING_OWNER`), start-time cutoff (`409 EVENT_STARTED`), and supports cancelling confirmed bookings of soft-deleted events prior to event start.
-- **Responsive Commercial SPA**: Deep indigo & slate design with light/dark mode, debounced URL-synced search & filters, booking stepper modal with live price calculation, seat urgency badges, accessible modal focus traps, and an Admin Events Dashboard.
+- **Responsive Commercial SPA**: StagePass platform design matching the white/navy/electric-blue design system with light/dark mode toggle.
 
 ---
 
@@ -63,11 +66,11 @@ Additional technical documentation:
 │   │   ├── app.ts, server.ts, container.ts, config.ts
 │   │   ├── domain/ (clock.ts, errors.ts, types.ts)
 │   │   ├── middleware/ (auth.ts, errorHandler.ts, requestId.ts, validate.ts)
-│   │   ├── modules/ (auth/, events/, bookings/)
+│   │   ├── modules/ (auth/, events/, bookings/, categories/, admin/)
 │   │   └── utils/ (logger.ts)
 │   └── tests/ (unit/, integration/, concurrency/, helpers/)
 └── frontend/
-    └── src/ (api/, components/, context/, features/, hooks/, pages/, routes/, test/, types/, utils/)
+    └── src/ (api/, components/, context/, features/, hooks/, layouts/, pages/, routes/, test/, types/, utils/)
 ```
 
 ---
@@ -172,9 +175,14 @@ docker compose exec backend npx tsx prisma/seed.ts
 | `GET` | `/api/health` | Public | Health check |
 | `POST` | `/api/auth/register` | Public | Register a `USER` account |
 | `POST` | `/api/auth/login` | Public | Authenticate and receive JWT |
-| `GET` | `/api/events` | Protected | List upcoming events (paginated, sorted) |
-| `GET` | `/api/events/search` | Protected | Search & filter upcoming events |
-| `GET` | `/api/events/:id` | Protected | Get single event details |
+| `GET` | `/api/auth/me` | Protected | Get authenticated user profile |
+| `GET` | `/api/categories` | Public | List active event categories (`includeInactive=true` for Admin) |
+| `POST` | `/api/categories` | Admin | Create a new category |
+| `PATCH` | `/api/categories/:slug` | Admin | Update category name/order/visibility |
+| `GET` | `/api/events` | Public | List upcoming events (paginated, sorted) |
+| `GET` | `/api/events/cities` | Public | List available upcoming event cities |
+| `GET` | `/api/events/search` | Public | Search & filter upcoming events (`includePast=true` requires Admin) |
+| `GET` | `/api/events/:id` | Public | Get single event details |
 | `POST` | `/api/events` | Admin | Create an event |
 | `PUT` | `/api/events/:id` | Admin | Update an event |
 | `DELETE` | `/api/events/:id` | Admin | Soft-delete an event |
@@ -182,6 +190,8 @@ docker compose exec backend npx tsx prisma/seed.ts
 | `POST` | `/api/events/:id/book` | Protected | Atomically book N tickets |
 | `GET` | `/api/bookings/me` | Protected | List caller's bookings |
 | `POST` | `/api/bookings/:id/cancel` | Protected | Atomically cancel booking & restore seats |
+| `GET` | `/api/admin/bookings` | Admin | List all customer bookings (paginated, status filter) |
+| `GET` | `/api/admin/stats` | Admin | Get event, ticket, booking, and revenue statistics |
 
 Full request/response contracts are documented in [docs/api-documentation.md](docs/api-documentation.md).
 
@@ -201,9 +211,9 @@ npm run build
 
 **Observed Backend Test & Coverage Results** (`npm run test:coverage`):
 
-- **Test Suites**: `12 passed, 12 total` (unit, integration, concurrency)
-- **Tests**: `80 passed, 80 total`
-- **Coverage**: `97.95%` statements · `93.41%` branches · `97.77%` functions · `97.92%` lines (exceeding the 90% line / 85% branch gates)
+- **Test Suites**: `13 passed, 13 total` (unit, integration, concurrency)
+- **Tests**: `84 passed, 84 total`
+- **Coverage**: `96.83%` statements · `88.26%` branches · `99.21%` functions · `97.53%` lines (exceeding the 90% line / 85% branch gates)
 - **Concurrency Verification**:
   - 50 parallel 1-ticket booking requests against a 10-seat event → **10 succeeded (201), 40 rejected (409 `INSUFFICIENT_SEATS`), 0 seats remaining**.
   - 10 parallel cancellations of the same booking → **1 succeeded (200), 9 rejected (409 `ALREADY_CANCELLED`), seats restored once**.
@@ -220,9 +230,9 @@ npm run build
 
 **Observed Frontend Test Results** (`npm test -- --run`):
 
-- **Test Files**: `4 passed, 4 total` (`auth.test.tsx`, `events-and-bookings.test.tsx`, `admin.test.tsx`, `polish.test.tsx`)
-- **Tests**: `16 passed, 16 total`
-- **Lint / Typecheck / Build**: `0` ESLint errors, `0` ESLint warnings, `tsc --noEmit` & `vite build` pass.
+- **Test Files**: `5 passed, 5 total` (`auth.test.tsx`, `events-and-bookings.test.tsx`, `admin.test.tsx`, `polish.test.tsx`, `stagepass-journeys.test.tsx`)
+- **Tests**: `22 passed, 22 total`
+- **Lint / Typecheck / Build**: `0` ESLint errors, `tsc --noEmit` & `vite build` pass.
 
 ---
 
@@ -257,7 +267,7 @@ Commits follow Conventional Commits (`chore:`, `test:`, `feat:`, `refactor:`, `d
   - **React modal `useFocusTrap` re-render bug**: Passing an inline `onEscape` callback in `useEffect` dependencies caused typing inside `EventFormModal` and `AddSeatsDialog` to steal focus back to the close button; fixed by storing `onEscape` in a ref.
   - **Search clear-filters debounce race**: Clearing the search input while a 300 ms debounced value was still pending briefly re-wrote `?q=...` into the URL; fixed by guarding the debounce effect with `debouncedSearch === searchInput`.
   - **Docker build context & `tsconfig.build.json`**: Added `.dockerignore` files and copied `tsconfig.build.json` plus `prisma` CLI into `backend/Dockerfile`.
-- **Verification Performed**: All backend unit, integration, and real PostgreSQL concurrency tests (80/80), frontend Vitest/RTL/MSW tests (16/16), TypeScript checks, ESLint checks, production builds, and live Docker Compose stack (`db`, `backend`, `frontend`) health/API smoke checks were executed and observed directly.
+- **Verification Performed**: All backend unit, integration, and real PostgreSQL concurrency tests (84/84), frontend Vitest/RTL/MSW tests (22/22), TypeScript checks, ESLint checks, production builds, and live Docker Compose stack (`db`, `backend`, `frontend`) health/API smoke checks were executed and observed directly.
 
 ---
 
