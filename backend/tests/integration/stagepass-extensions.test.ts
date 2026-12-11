@@ -127,20 +127,20 @@ describe('StagePass public browsing, profile, categories, and admin APIs', () =>
     const userAttempt = await request(app)
       .post('/api/categories')
       .set('Authorization', `Bearer ${user.token}`)
-      .send({ slug: 'comedy', name: 'Comedy' });
+      .send({ slug: 'standup-open-mic', name: 'Stand-up Open Mic' });
     expect(userAttempt.status).toBe(403);
 
     const created = await request(app)
       .post('/api/categories')
       .set('Authorization', `Bearer ${admin.token}`)
-      .send({ slug: 'comedy', name: 'Stand-up Comedy', sortOrder: 8 });
+      .send({ slug: 'standup-open-mic', name: 'Stand-up Open Mic', sortOrder: 9 });
     expect(created.status).toBe(201);
-    expect(created.body.slug).toBe('comedy');
+    expect(created.body.slug).toBe('standup-open-mic');
 
     const toggled = await request(app)
-      .patch('/api/categories/comedy')
+      .patch('/api/categories/standup-open-mic')
       .set('Authorization', `Bearer ${admin.token}`)
-      .send({ isActive: false, name: 'Comedy Nights', sortOrder: 10 });
+      .send({ isActive: false, name: 'Open Mic Nights', sortOrder: 10 });
     expect(toggled.status).toBe(200);
     expect(toggled.body.isActive).toBe(false);
 
@@ -148,7 +148,7 @@ describe('StagePass public browsing, profile, categories, and admin APIs', () =>
     const dupCat = await request(app)
       .post('/api/categories')
       .set('Authorization', `Bearer ${admin.token}`)
-      .send({ slug: 'comedy', name: 'Duplicate' });
+      .send({ slug: 'standup-open-mic', name: 'Duplicate' });
     expect(dupCat.status).toBe(409);
 
     // Non-existent category update -> 404
@@ -168,7 +168,9 @@ describe('StagePass public browsing, profile, categories, and admin APIs', () =>
       .get('/api/categories?includeInactive=true')
       .set('Authorization', `Bearer ${admin.token}`);
     expect(adminInc.status).toBe(200);
-    expect(adminInc.body.data.some((c: { slug: string }) => c.slug === 'comedy')).toBe(true);
+    expect(
+      adminInc.body.data.some((c: { slug: string }) => c.slug === 'standup-open-mic'),
+    ).toBe(true);
 
     // Creating event with inactive category -> 400 VALIDATION_ERROR
     const inactiveEvt = await request(app)
@@ -178,7 +180,7 @@ describe('StagePass public browsing, profile, categories, and admin APIs', () =>
         eventCode: 'INACT-1',
         name: 'Inactive Cat Show',
         venue: 'Delhi',
-        category: 'comedy',
+        category: 'standup-open-mic',
         eventDate: futureIso(5),
         ticketPrice: 500,
         totalSeats: 20,

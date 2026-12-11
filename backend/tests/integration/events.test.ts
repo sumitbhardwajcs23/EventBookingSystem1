@@ -171,7 +171,7 @@ describe('Events CRUD integration', () => {
           eventCode: 'CAT-1',
           name: 'Bad Cat',
           venue: 'Delhi',
-          category: 'comedy',
+          category: 'nonexistent-cat',
           eventDate: futureIso(),
           ticketPrice: 500,
           totalSeats: 50,

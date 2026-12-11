@@ -4,9 +4,12 @@ export const EVENT_CATEGORIES = [
   'concert',
   'sports',
   'theatre',
+  'comedy',
   'conference',
-  'movies',
+  'festivals',
+  'workshops',
   'arts',
+  'movies',
   'others',
 ] as const;
 

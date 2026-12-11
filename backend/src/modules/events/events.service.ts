@@ -30,12 +30,15 @@ export interface PublicEvent {
   address: string;
   city: string;
   category: EventCategory;
+  organizer: string;
   imageUrl: string | null;
   isFeatured: boolean;
+  isDemo: boolean;
   eventDate: string;
   ticketPrice: number;
   totalSeats: number;
   seatsAvailable: number;
+  seatsSold: number;
 }
 
 export interface CreateEventInput {
@@ -45,9 +48,11 @@ export interface CreateEventInput {
   venue: string;
   address?: string;
   city?: string;
+  organizer?: string;
   category: EventCategory;
   imageUrl?: string | null;
   isFeatured?: boolean;
+  isDemo?: boolean;
   eventDate: Date;
   ticketPrice: number;
   totalSeats: number;
@@ -60,9 +65,11 @@ export interface UpdateEventInput {
   venue?: string;
   address?: string;
   city?: string;
+  organizer?: string;
   category?: EventCategory;
   imageUrl?: string | null;
   isFeatured?: boolean;
+  isDemo?: boolean;
   eventDate?: Date;
   ticketPrice?: number;
   totalSeats?: number;
@@ -72,6 +79,7 @@ export interface ListEventsInput {
   page?: number;
   limit?: number;
   sort?: EventSortOption;
+  availableOnly?: boolean;
 }
 
 export interface SearchEventsInput extends ListEventsInput {
@@ -80,6 +88,7 @@ export interface SearchEventsInput extends ListEventsInput {
   venue?: string;
   city?: string;
   category?: EventCategory;
+  categories?: string;
   featured?: boolean;
   dateFrom?: Date;
   dateTo?: Date;
@@ -98,12 +107,15 @@ export function toPublicEvent(event: EventRecord): PublicEvent {
     address: event.address,
     city: event.city,
     category: event.category,
+    organizer: event.organizer,
     imageUrl: event.imageUrl,
     isFeatured: event.isFeatured,
+    isDemo: event.isDemo,
     eventDate: event.eventDate.toISOString(),
     ticketPrice: Number((event.priceCents / 100).toFixed(2)),
     totalSeats: event.totalSeats,
     seatsAvailable: event.seatsAvailable,
+    seatsSold: Math.max(0, event.totalSeats - event.seatsAvailable),
   };
 }
 
@@ -181,8 +193,10 @@ export class EventService {
       address: input.address?.trim() ?? '',
       city,
       category,
+      organizer: input.organizer?.trim() || 'StagePass Live',
       imageUrl: input.imageUrl ?? null,
       isFeatured: Boolean(input.isFeatured),
+      isDemo: Boolean(input.isDemo),
       eventDate: input.eventDate,
       priceCents: toPriceCents(input.ticketPrice),
       totalSeats: input.totalSeats,
@@ -233,11 +247,13 @@ export class EventService {
     if (input.venue !== undefined) repoInput.venue = input.venue.trim();
     if (input.address !== undefined) repoInput.address = input.address.trim();
     if (input.city !== undefined) repoInput.city = input.city.trim();
+    if (input.organizer !== undefined) repoInput.organizer = input.organizer.trim();
     if (input.category !== undefined) {
       repoInput.category = await this.ensureValidCategory(input.category);
     }
     if (input.imageUrl !== undefined) repoInput.imageUrl = input.imageUrl;
     if (input.isFeatured !== undefined) repoInput.isFeatured = input.isFeatured;
+    if (input.isDemo !== undefined) repoInput.isDemo = input.isDemo;
     if (input.eventDate !== undefined) repoInput.eventDate = input.eventDate;
     if (input.ticketPrice !== undefined) repoInput.priceCents = toPriceCents(input.ticketPrice);
     if (input.totalSeats !== undefined) repoInput.totalSeats = input.totalSeats;
@@ -276,6 +292,7 @@ export class EventService {
         page: input.page,
         limit: input.limit,
         sort: input.sort,
+        availableOnly: input.availableOnly,
         includePast: false,
       },
       'USER',
@@ -328,6 +345,13 @@ export class EventService {
     const limit = Math.min(Math.max(input.limit ?? 12, 1), 50);
     const sort: EventSortOption = input.sort ?? 'date';
 
+    const categories = input.categories
+      ? input.categories
+          .split(',')
+          .map((c) => c.trim().toLowerCase())
+          .filter(Boolean)
+      : undefined;
+
     const query: EventSearchQuery = {
       includePast,
       now: this.clock.now(),
@@ -339,7 +363,9 @@ export class EventService {
       ...(input.venue ? { venue: input.venue.trim() } : {}),
       ...(input.city ? { city: input.city.trim() } : {}),
       ...(input.category ? { category: input.category } : {}),
+      ...(categories && categories.length > 0 ? { categories } : {}),
       ...(input.featured ? { featured: true } : {}),
+      ...(input.availableOnly ? { availableOnly: true } : {}),
       ...(input.dateFrom ? { dateFrom: input.dateFrom } : {}),
       ...(input.dateTo ? { dateTo: input.dateTo } : {}),
       ...(input.minPrice !== undefined ? { minPriceCents: toPriceCents(input.minPrice) } : {}),

@@ -34,7 +34,14 @@ export const eventIdParamsSchema = z.object({
 export const listEventsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(12),
-  sort: z.enum(['date', '-date', 'price', '-price']).default('date'),
+  sort: z.enum(['date', '-date', 'price', '-price', 'trending']).default('date'),
+  availableOnly: z.preprocess(
+    emptyToUndefined,
+    z
+      .enum(['true', 'false'])
+      .transform((v) => v === 'true')
+      .optional(),
+  ),
 });
 
 export const searchEventsQuerySchema = listEventsQuerySchema.extend({
@@ -43,6 +50,7 @@ export const searchEventsQuerySchema = listEventsQuerySchema.extend({
   venue: optionalTrimmedString,
   city: optionalTrimmedString,
   category: optionalTrimmedString,
+  categories: optionalTrimmedString,
   featured: z.preprocess(
     emptyToUndefined,
     z
@@ -82,6 +90,7 @@ export const createEventBodySchema = z.object({
     .max(150, 'Venue must be at most 150 characters'),
   address: z.string().trim().max(255).optional(),
   city: z.string().trim().max(100).optional(),
+  organizer: z.string().trim().max(120).optional(),
   category: z
     .string({ required_error: 'Category is required' })
     .trim()
@@ -93,6 +102,7 @@ export const createEventBodySchema = z.object({
     z.string().trim().max(500).nullable().optional(),
   ),
   isFeatured: z.boolean().optional(),
+  isDemo: z.boolean().optional(),
   eventDate: z.coerce.date({ invalid_type_error: 'Invalid event date' }),
   ticketPrice: z
     .number({ invalid_type_error: 'Ticket price must be a number' })

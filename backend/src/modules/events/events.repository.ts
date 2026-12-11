@@ -11,8 +11,10 @@ export interface EventRecord {
   address: string;
   city: string;
   category: EventCategory;
+  organizer: string;
   imageUrl: string | null;
   isFeatured: boolean;
+  isDemo: boolean;
   eventDate: Date;
   priceCents: number;
   totalSeats: number;
@@ -31,8 +33,10 @@ export interface CreateEventRepoInput {
   address: string;
   city: string;
   category: EventCategory;
+  organizer: string;
   imageUrl: string | null;
   isFeatured: boolean;
+  isDemo: boolean;
   eventDate: Date;
   priceCents: number;
   totalSeats: number;
@@ -48,14 +52,16 @@ export interface UpdateEventRepoInput {
   address?: string;
   city?: string;
   category?: EventCategory;
+  organizer?: string;
   imageUrl?: string | null;
   isFeatured?: boolean;
+  isDemo?: boolean;
   eventDate?: Date;
   priceCents?: number;
   totalSeats?: number;
 }
 
-export type EventSortOption = 'date' | '-date' | 'price' | '-price';
+export type EventSortOption = 'date' | '-date' | 'price' | '-price' | 'trending';
 
 export interface EventSearchQuery {
   q?: string;
@@ -63,7 +69,9 @@ export interface EventSearchQuery {
   venue?: string;
   city?: string;
   category?: EventCategory;
+  categories?: EventCategory[];
   featured?: boolean;
+  availableOnly?: boolean;
   dateFrom?: Date;
   dateTo?: Date;
   minPriceCents?: number;
@@ -185,6 +193,7 @@ export class PrismaEventRepository implements EventRepository {
           { name: { contains: query.q, mode: 'insensitive' } },
           { venue: { contains: query.q, mode: 'insensitive' } },
           { city: { contains: query.q, mode: 'insensitive' } },
+          { organizer: { contains: query.q, mode: 'insensitive' } },
         ],
       });
     }
@@ -202,11 +211,16 @@ export class PrismaEventRepository implements EventRepository {
         ],
       });
     }
-    if (query.category) {
+    if (query.categories && query.categories.length > 0) {
+      conditions.push({ category: { in: query.categories.map((c) => c.toLowerCase()) } });
+    } else if (query.category) {
       conditions.push({ category: query.category.toLowerCase() });
     }
     if (query.featured) {
       conditions.push({ isFeatured: true });
+    }
+    if (query.availableOnly) {
+      conditions.push({ seatsAvailable: { gt: 0 } });
     }
     if (query.dateFrom) {
       conditions.push({ eventDate: { gte: query.dateFrom } });
@@ -222,15 +236,37 @@ export class PrismaEventRepository implements EventRepository {
     }
 
     const where: Prisma.EventWhereInput = { AND: conditions };
+    const skip = (query.page - 1) * query.limit;
 
-    const sortMap: Record<EventSortOption, Prisma.EventOrderByWithRelationInput[]> = {
+    if (query.sort === 'trending') {
+      const candidates = await this.prisma.event.findMany({
+        where,
+        select: { id: true, totalSeats: true, seatsAvailable: true, eventDate: true },
+      });
+      candidates.sort((a, b) => {
+        const soldDiff = b.totalSeats - b.seatsAvailable - (a.totalSeats - a.seatsAvailable);
+        if (soldDiff !== 0) return soldDiff;
+        return a.eventDate.getTime() - b.eventDate.getTime();
+      });
+      const pageIds = candidates.slice(skip, skip + query.limit).map((c) => c.id);
+      if (pageIds.length === 0) {
+        return { items: [], total: candidates.length };
+      }
+      const rows = await this.prisma.event.findMany({ where: { id: { in: pageIds } } });
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      return {
+        items: pageIds.map((id) => byId.get(id)).filter((r): r is EventRecord => Boolean(r)),
+        total: candidates.length,
+      };
+    }
+
+    const sortMap: Record<Exclude<EventSortOption, 'trending'>, Prisma.EventOrderByWithRelationInput[]> = {
       date: [{ eventDate: 'asc' }, { id: 'asc' }],
       '-date': [{ eventDate: 'desc' }, { id: 'asc' }],
       price: [{ priceCents: 'asc' }, { eventDate: 'asc' }],
       '-price': [{ priceCents: 'desc' }, { eventDate: 'asc' }],
     };
 
-    const skip = (query.page - 1) * query.limit;
     const [items, total] = await this.prisma.$transaction([
       this.prisma.event.findMany({
         where,

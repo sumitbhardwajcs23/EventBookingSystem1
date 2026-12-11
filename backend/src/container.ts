@@ -22,6 +22,18 @@ import { CategoryService } from './modules/categories/categories.service';
 import { EventsController } from './modules/events/events.controller';
 import { PrismaEventRepository, type EventRepository } from './modules/events/events.repository';
 import { EventService } from './modules/events/events.service';
+import { NewsletterController } from './modules/newsletter/newsletter.controller';
+import {
+  PrismaNewsletterRepository,
+  type NewsletterRepository,
+} from './modules/newsletter/newsletter.repository';
+import { NewsletterService } from './modules/newsletter/newsletter.service';
+import { PromotionsController } from './modules/promotions/promotions.controller';
+import {
+  PrismaPromotionsRepository,
+  type PromotionsRepository,
+} from './modules/promotions/promotions.repository';
+import { PromotionsService } from './modules/promotions/promotions.service';
 
 export interface Container {
   prisma: PrismaClient;
@@ -41,6 +53,12 @@ export interface Container {
   adminRepository: AdminRepository;
   adminService: AdminService;
   adminController: AdminController;
+  promotionsRepository: PromotionsRepository;
+  promotionsService: PromotionsService;
+  promotionsController: PromotionsController;
+  newsletterRepository: NewsletterRepository;
+  newsletterService: NewsletterService;
+  newsletterController: NewsletterController;
 }
 
 export function createContainer(clock: Clock = new SystemClock()): Container {
@@ -70,6 +88,14 @@ export function createContainer(clock: Clock = new SystemClock()): Container {
   const adminService = new AdminService(adminRepository, clock);
   const adminController = new AdminController(adminService);
 
+  const promotionsRepository = new PrismaPromotionsRepository(prisma);
+  const promotionsService = new PromotionsService(promotionsRepository);
+  const promotionsController = new PromotionsController(promotionsService);
+
+  const newsletterRepository = new PrismaNewsletterRepository(prisma);
+  const newsletterService = new NewsletterService(newsletterRepository);
+  const newsletterController = new NewsletterController(newsletterService);
+
   return {
     prisma,
     clock,
@@ -88,5 +114,11 @@ export function createContainer(clock: Clock = new SystemClock()): Container {
     adminRepository,
     adminService,
     adminController,
+    promotionsRepository,
+    promotionsService,
+    promotionsController,
+    newsletterRepository,
+    newsletterService,
+    newsletterController,
   };
 }

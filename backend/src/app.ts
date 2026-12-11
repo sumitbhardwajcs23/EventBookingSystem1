@@ -12,6 +12,8 @@ import { createAuthRouter } from './modules/auth/auth.routes';
 import { createBookingsRouter } from './modules/bookings/bookings.routes';
 import { createCategoriesRouter } from './modules/categories/categories.routes';
 import { createEventsRouter } from './modules/events/events.routes';
+import { createNewsletterRouter } from './modules/newsletter/newsletter.routes';
+import { createPromotionsRouter } from './modules/promotions/promotions.routes';
 import { logger } from './utils/logger';
 
 export interface CreateAppOptions {
@@ -57,6 +59,8 @@ export function createApp(options: CreateAppOptions = {}) {
   );
   app.use('/api/bookings', createBookingsRouter(container.bookingsController));
   app.use('/api/admin', createAdminRouter(container.adminController));
+  app.use('/api/promotions', createPromotionsRouter(container.promotionsController));
+  app.use('/api/newsletter', createNewsletterRouter(container.newsletterController));
 
   app.use((_req, _res, next) => {
     next(new NotFoundError('Endpoint not found', 'NOT_FOUND'));
