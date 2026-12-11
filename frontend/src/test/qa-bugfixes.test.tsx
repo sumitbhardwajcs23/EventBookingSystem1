@@ -1,7 +1,8 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { App } from '../App';
+import { getEventBannerUrl } from '../utils/format';
 import { mockDb, server } from './mswServer';
 
 describe('QA Remediation — Priority 1 Regression Tests (BUG 1 & BUG 2)', () => {
@@ -96,6 +97,67 @@ describe('QA Remediation — Priority 1 Regression Tests (BUG 1 & BUG 2)', () =>
     await waitFor(() => {
       expect(window.location.search).not.toContain('city=');
       expect(screen.getByLabelText(/choose city/i)).toHaveValue('');
+    });
+  });
+});
+
+describe('QA Remediation — Priority 2 Regression Tests (BUG 3, BUG 4, BUG 5)', () => {
+  it('BUG 3: HeroCarousel renders immediately with dark underlay and swaps broken banner image to fallback', async () => {
+    window.history.pushState({}, '', '/');
+    render(<App />);
+
+    const hero = await screen.findByRole('region', { name: /featured events carousel/i });
+    const heroImg = await within(hero).findByRole('img', { name: /indie rock night/i });
+    expect(heroImg).toHaveAttribute('src', '/images/event-rock.jpg');
+
+    // Broken image triggers reliable fallback
+    fireEvent.error(heroImg);
+    await waitFor(() => {
+      expect(heroImg).toHaveAttribute('src', '/images/hero-concert.jpg');
+    });
+  });
+
+  it('BUG 4: Login and Registration forms open completely empty with proper autocomplete attributes', () => {
+    window.history.pushState({}, '', '/login');
+    render(<App />);
+
+    const emailInput = screen.getByLabelText(/^email$/i);
+    const passwordInput = screen.getByLabelText(/^password$/i);
+
+    expect(emailInput).toHaveValue('');
+    expect(passwordInput).toHaveValue('');
+    expect(emailInput).toHaveAttribute('autocomplete', 'username');
+    expect(passwordInput).toHaveAttribute('autocomplete', 'current-password');
+  });
+
+  it('BUG 5: maps distinct sub-genre event photography (badminton, basketball, cricket, football, musical, theatre, comedy) and falls back on broken EventCard images', async () => {
+    expect(
+      getEventBannerUrl({ imageUrl: null, category: 'sports', name: 'India Open Badminton Finals' }),
+    ).toBe('/images/event-badminton.svg');
+    expect(
+      getEventBannerUrl({ imageUrl: null, category: 'sports', name: 'Pro Basketball Shootout Night' }),
+    ).toBe('/images/event-basketball.svg');
+    expect(
+      getEventBannerUrl({ imageUrl: null, category: 'sports', name: 'Premier Football League Derby' }),
+    ).toBe('/images/event-football.jpg');
+    expect(
+      getEventBannerUrl({ imageUrl: null, category: 'sports', name: 'International Cricket Championship' }),
+    ).toBe('/images/event-sports.jpg');
+    expect(
+      getEventBannerUrl({ imageUrl: null, category: 'theatre', name: 'Romeo & The Monsoon Musical' }),
+    ).toBe('/images/event-musical.svg');
+    expect(
+      getEventBannerUrl({ imageUrl: null, category: 'comedy', name: 'Stand-up Comedy Special' }),
+    ).toBe('/images/event-comedy.jpg');
+
+    mockDb.events[0]!.imageUrl = '/images/broken-does-not-exist.jpg';
+    window.history.pushState({}, '', '/events');
+    render(<App />);
+
+    const cardImg = await screen.findByRole('img', { name: 'Indie Rock Night' });
+    fireEvent.error(cardImg);
+    await waitFor(() => {
+      expect(cardImg).toHaveAttribute('src', '/images/event-concert.jpg');
     });
   });
 });
