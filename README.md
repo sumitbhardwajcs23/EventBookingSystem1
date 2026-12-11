@@ -253,7 +253,7 @@ Manual UI screenshots can be placed in `docs/screenshots/` after starting the ap
 
 ## Git Workflow
 
-Commits follow Conventional Commits (`chore:`, `test:`, `feat:`, `refactor:`, `docs:`, `fix:`) with separate **RED** (failing test) → **GREEN** (minimal passing implementation) → **REFACTOR** commits for backend business logic and test-first Vitest suites on the frontend. Every AI-assisted commit includes two empty lines followed by `Co-authored-by:` attribution trailers.
+Commits follow Conventional Commits (`chore:`, `test:`, `feat:`, `refactor:`, `docs:`, `fix:`) with separate **RED** (failing test) → **GREEN** (minimal passing implementation) → **REFACTOR** commits for backend business logic and test-first Vitest suites on the frontend. AI tool usage and prompts are documented in the **My AI Usage** section below and under `prompts/`.
 
 ---
 
