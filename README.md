@@ -233,7 +233,7 @@ npm run build
 **Observed Frontend Test Results** (`npm test -- --run`):
 
 - **Test Files**: `7 passed, 7 total` (`auth.test.tsx`, `events-and-bookings.test.tsx`, `admin.test.tsx`, `polish.test.tsx`, `stagepass-journeys.test.tsx`, `stagepass-master.test.tsx`, `qa-bugfixes.test.tsx`)
-- **Tests**: `34 passed, 34 total`
+- **Tests**: `36 passed, 36 total`
 - **Lint / Typecheck / Build**: `0` ESLint errors, `tsc --noEmit` & `vite build` pass.
 
 ---
@@ -253,23 +253,36 @@ Manual UI screenshots can be placed in `docs/screenshots/` after starting the ap
 
 ## Git Workflow
 
-Commits follow Conventional Commits (`chore:`, `test:`, `feat:`, `refactor:`, `docs:`) with separate **RED** (failing test) → **GREEN** (minimal passing implementation) → **REFACTOR** commits for backend business logic and test-first Vitest suites on the frontend.
+Commits follow Conventional Commits (`chore:`, `test:`, `feat:`, `refactor:`, `docs:`, `fix:`) with separate **RED** (failing test) → **GREEN** (minimal passing implementation) → **REFACTOR** commits for backend business logic and test-first Vitest suites on the frontend. Every AI-assisted commit includes two empty lines followed by `Co-authored-by:` attribution trailers.
 
 ---
 
 ## My AI Usage
 
-- **Tools Used**: Google Antigravity (`Gemini 4 Hydrogen (High)`).
-- **How It Was Used**:
-  - Scaffolded the project structure, Dockerfiles, GitHub Actions CI workflow, Prisma schema/migrations, Express modules, and React/Tailwind components.
-  - Executed Red → Green → Refactor test cycles for auth, event CRUD, search filters, atomic booking, row-locked cancellation, and frontend MSW/RTL test suites.
-- **Mistakes Caught & Fixed**:
-  - **`setupEnv.ts` DB isolation**: Initially `dotenv.config()` in `config.ts` loaded the development `DATABASE_URL` before test overrides; fixed by loading `dotenv.config()` first in `tests/setupEnv.ts` and forcing `DATABASE_URL` to `TEST_DATABASE_URL`.
+### AI Tools Used
+- **Claude** — Requirements engineering & system architecture specification.
+- **ChatGPT** — Prompt engineering, StagePass design guidance, and QA audit prompts.
+- **Gemini (Google Antigravity)** — Full-stack code implementation, TDD execution, test debugging, and Docker verification.
+
+### How They Were Used
+- **Claude (SRS & Technical Design):** Drafted and structured the primary specification (`Event Ticket Booking System – PRD, SRS, Technical Design & API Specification.md` / `.docx`), covering functional requirements, PostgreSQL schema constraints, atomic seat-reservation concurrency rules, API contracts, and traceability checklists.
+- **ChatGPT (Application & QA Prompts):** Crafted and refined the iterative developer prompts used to drive StagePass UI/UX enhancements, 15-section homepage architecture, and QA bug remediation plans (exported in [prompts/app-prompts.md](prompts/app-prompts.md)).
+- **Gemini / Google Antigravity (Coding, TDD & Debugging):**
+  - Scaffolded the monorepo, Dockerfiles, GitHub Actions CI workflow, Prisma schema/migrations, Express modules, and React/Tailwind/TanStack Query UI.
+  - Executed Red → Green → Refactor test cycles for auth, event CRUD, search filters, atomic booking, row-locked cancellation, and frontend Vitest/RTL/MSW suites.
+  - Investigated and resolved runtime UI/integration issues, including navbar active indicators and live homepage filtration (full session log exported in [prompts/chat-history.md](prompts/chat-history.md) and [prompts/session-transcript.jsonl](prompts/session-transcript.jsonl)).
+
+### Reflection on AI Impact
+- **Positive Impact:** Combining Claude for rigorous upfront specs, ChatGPT for structured build/QA prompts, and Gemini for TDD-driven coding significantly compressed implementation time while maintaining strict contract alignment, modular layering, and high test coverage (`97.23%` backend line coverage, `88.14%` branch coverage).
+- **Guardrails Needed:** AI outputs still required hands-on verification against real PostgreSQL and browser/DOM tests—relying on generated code without executing failing tests first would have left subtle integration bugs unnoticed.
+- **Concrete Mistakes Caught & Fixed:**
+  - **`setupEnv.ts` DB isolation**: `dotenv.config()` in `config.ts` initially loaded the development `DATABASE_URL` before test overrides; fixed by loading `dotenv.config()` first in `tests/setupEnv.ts` and forcing `DATABASE_URL` to `TEST_DATABASE_URL`.
   - **TypeScript parent `node_modules` resolution**: Confining `"typeRoots": ["./node_modules/@types"]` isolated typechecking from unrelated parent-folder `@types`.
-  - **React modal `useFocusTrap` re-render bug**: Passing an inline `onEscape` callback in `useEffect` dependencies caused typing inside `EventFormModal` and `AddSeatsDialog` to steal focus back to the close button; fixed by storing `onEscape` in a ref.
-  - **Search clear-filters debounce race**: Clearing the search input while a 300 ms debounced value was still pending briefly re-wrote `?q=...` into the URL; fixed by guarding the debounce effect with `debouncedSearch === searchInput`.
+  - **React modal `useFocusTrap` re-render bug**: Passing an inline `onEscape` callback in `useEffect` dependencies stole focus back to the close button while typing inside `EventFormModal` and `AddSeatsDialog`; fixed by storing `onEscape` in a ref.
+  - **Search clear-filters debounce race**: Clearing the search input while a 300 ms debounced value was pending briefly re-wrote `?q=...` into the URL; fixed by guarding the effect with `debouncedSearch === searchInput`.
+  - **Query-string-blind `NavLink` & unreactive homepage filters**: `<NavLink to="/events">` ignored `?category=` query strings and hid active indicators on `Concerts`/`Sports`/`Theatre`, while `HomePage` carousels ignored `CityContext` changes; caught via user QA and fixed under Red → Green TDD.
   - **Docker build context & `tsconfig.build.json`**: Added `.dockerignore` files and copied `tsconfig.build.json` plus `prisma` CLI into `backend/Dockerfile`.
-- **Verification Performed**: All backend unit, integration, and real PostgreSQL concurrency tests (84/84), frontend Vitest/RTL/MSW tests (22/22), TypeScript checks, ESLint checks, production builds, and live Docker Compose stack (`db`, `backend`, `frontend`) health/API smoke checks were executed and observed directly.
+- **Verification Performed**: Backend unit, integration, and real PostgreSQL concurrency tests (`14/14` suites, `87/87` tests), frontend Vitest/RTL/MSW tests (`7/7` files, `36/36` tests), TypeScript checks, ESLint checks, production builds, and live Docker Compose stack (`postgres`, `backend`, `frontend`) health/API smoke checks were executed and observed directly.
 
 ---
 
