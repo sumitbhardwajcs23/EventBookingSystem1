@@ -4,6 +4,9 @@ import { SystemClock, type Clock } from './domain/clock';
 import { AuthController } from './modules/auth/auth.controller';
 import { PrismaUserRepository, type UserRepository } from './modules/auth/auth.repository';
 import { AuthService } from './modules/auth/auth.service';
+import { EventsController } from './modules/events/events.controller';
+import { PrismaEventRepository, type EventRepository } from './modules/events/events.repository';
+import { EventService } from './modules/events/events.service';
 
 export interface Container {
   prisma: PrismaClient;
@@ -11,6 +14,9 @@ export interface Container {
   userRepository: UserRepository;
   authService: AuthService;
   authController: AuthController;
+  eventRepository: EventRepository;
+  eventService: EventService;
+  eventsController: EventsController;
 }
 
 export function createContainer(clock: Clock = new SystemClock()): Container {
@@ -24,11 +30,18 @@ export function createContainer(clock: Clock = new SystemClock()): Container {
   );
   const authController = new AuthController(authService);
 
+  const eventRepository = new PrismaEventRepository(prisma);
+  const eventService = new EventService(eventRepository, clock);
+  const eventsController = new EventsController(eventService);
+
   return {
     prisma,
     clock,
     userRepository,
     authService,
     authController,
+    eventRepository,
+    eventService,
+    eventsController,
   };
 }
