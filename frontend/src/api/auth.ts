@@ -1,0 +1,23 @@
+import { apiClient } from './client';
+import type { AuthSession, UserProfile } from '../types/api';
+
+export interface RegisterPayload {
+  name: string;
+  email: string;
+  password: string;
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+export async function registerUser(payload: RegisterPayload): Promise<{ user: UserProfile }> {
+  const res = await apiClient.post<{ user: UserProfile }>('/auth/register', payload);
+  return res.data;
+}
+
+export async function loginUser(payload: LoginPayload): Promise<AuthSession> {
+  const res = await apiClient.post<AuthSession>('/auth/login', payload);
+  return res.data;
+}
