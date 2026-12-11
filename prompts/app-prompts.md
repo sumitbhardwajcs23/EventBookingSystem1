@@ -3,7 +3,7 @@
 ## AI Tool Attribution
 - **Claude**: Software Requirements Specification (SRS), PRD, Technical Design & API Specification (`Event Ticket Booking System – PRD, SRS, Technical Design & API Specification.md`).
 - **ChatGPT**: Iterative engineering prompts, StagePass visual/marketplace design prompts, and QA remediation prompt.
-- **Gemini (Google Antigravity)**: Full-stack implementation, Red -> Green -> Refactor TDD cycles, debugging, and Docker/build verification.
+- **Gemini**: Full-stack implementation, Red -> Green -> Refactor TDD cycles, debugging, and Docker/build verification.
 
 ---
 

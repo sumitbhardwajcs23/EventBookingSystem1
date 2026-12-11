@@ -262,12 +262,12 @@ Commits follow Conventional Commits (`chore:`, `test:`, `feat:`, `refactor:`, `d
 ### AI Tools Used
 - **Claude** — Requirements engineering & system architecture specification.
 - **ChatGPT** — Prompt engineering, StagePass design guidance, and QA audit prompts.
-- **Gemini (Google Antigravity)** — Full-stack code implementation, TDD execution, test debugging, and Docker verification.
+- **Gemini** — Full-stack code implementation, TDD execution, test debugging, and Docker verification.
 
 ### How They Were Used
 - **Claude (SRS & Technical Design):** Drafted and structured the primary specification (`Event Ticket Booking System – PRD, SRS, Technical Design & API Specification.md` / `.docx`), covering functional requirements, PostgreSQL schema constraints, atomic seat-reservation concurrency rules, API contracts, and traceability checklists.
 - **ChatGPT (Application & QA Prompts):** Crafted and refined the iterative developer prompts used to drive StagePass UI/UX enhancements, 15-section homepage architecture, and QA bug remediation plans (exported in [prompts/app-prompts.md](prompts/app-prompts.md)).
-- **Gemini / Google Antigravity (Coding, TDD & Debugging):**
+- **Gemini (Coding, TDD & Debugging):**
   - Scaffolded the monorepo, Dockerfiles, GitHub Actions CI workflow, Prisma schema/migrations, Express modules, and React/Tailwind/TanStack Query UI.
   - Executed Red → Green → Refactor test cycles for auth, event CRUD, search filters, atomic booking, row-locked cancellation, and frontend Vitest/RTL/MSW suites.
   - Investigated and resolved runtime UI/integration issues, including navbar active indicators and live homepage filtration (full session log exported in [prompts/chat-history.md](prompts/chat-history.md) and [prompts/session-transcript.jsonl](prompts/session-transcript.jsonl)).

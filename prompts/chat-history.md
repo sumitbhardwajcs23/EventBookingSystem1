@@ -10,7 +10,7 @@ Chronological user & assistant conversation export extracted from `session-trans
 
 ---
 
-### Gemini (Google Antigravity) — `2026-12-11T16:30:48Z`
+### Gemini — `2026-12-11T16:30:48Z`
 
 I have read [Event Ticket Booking System – PRD, SRS, Technical Design & API Specification.md](file:///<USER_HOME>/Desktop/internship/TBS/Event%20Ticket%20Booking%20System%20%E2%80%93%20PRD,%20SRS,%20Technical%20Design%20%26%20API%20Specification.md). Currently, the workspace (`<USER_HOME>\Desktop\internship\TBS`) contains only this Markdown specification and its `.docx` version.
 
@@ -122,7 +122,7 @@ Begin actual implementation and continue milestone by milestone until the comple
 
 ---
 
-### Gemini (Google Antigravity) — `2026-12-11T17:38:25Z`
+### Gemini — `2026-12-11T17:38:25Z`
 
 The Event Ticket Booking System (`StagePass`) has been implemented and verified inside `<USER_HOME>\Desktop\internship\TBS` with the original specification files preserved untouched.
 
@@ -169,7 +169,7 @@ run project
 
 ---
 
-### Gemini (Google Antigravity) — `2026-12-11T17:40:22Z`
+### Gemini — `2026-12-11T17:40:22Z`
 
 The full stack is now running via Docker Compose (`BypassSandbox: true` so it is reachable from your browser):
 
@@ -308,7 +308,7 @@ all this happen in new branch  name colled frondendModification
 
 ---
 
-### Gemini (Google Antigravity) — `2026-12-11T18:05:50Z`
+### Gemini — `2026-12-11T18:05:50Z`
 
 Before I create branch `frondendModification` and start modifying the application, please clarify three items so I follow both your visual reference and the source-of-truth rules accurately:
 
@@ -438,7 +438,7 @@ all this happen in new branch  name colled frondendModification
 
 ---
 
-### Gemini (Google Antigravity) — `2026-12-11T18:29:31Z`
+### Gemini — `2026-12-11T18:29:31Z`
 
 Implemented the **StagePass** Event Ticket Booking System redesign and full-stack integration on the **`frondendModification`** branch, rebuilt the Docker Compose stack, and verified both backend and frontend test suites.
 
@@ -596,7 +596,7 @@ The project is complete only when:
 
 ---
 
-### Gemini (Google Antigravity) — `2026-12-11T18:42:52Z`
+### Gemini — `2026-12-11T18:42:52Z`
 
 The **StagePass** Event Ticket Booking Platform is implemented, verified, and running on branch **`frondendModification`**.
 
@@ -781,7 +781,7 @@ The final result should look and behave like a professional commercial ticket-bo
 
 ---
 
-### Gemini (Google Antigravity) — `2026-12-11T19:10:56Z`
+### Gemini — `2026-12-11T19:10:56Z`
 
 Upgraded the **StagePass** Event Ticket Booking Platform on branch **`frondendModification`** following strict Red → Green → Refactor TDD across backend, database, seed data, reusable carousels, and frontend pages, and rebuilt the live Docker Compose stack.
 
@@ -993,7 +993,7 @@ continue
 
 ---
 
-### Gemini (Google Antigravity) — `2026-12-11T19:39:52Z`
+### Gemini — `2026-12-11T19:39:52Z`
 
 All **P1, P2, and P3 QA remediation fixes** for **StagePass** are implemented on branch `frondendModification`, committed via **Red → Green** TDD cycles, rebuilt into the live Docker Compose stack, and verified across backend Jest, frontend Vitest/RTL/MSW, ESLint, TypeScript, Vite/Docker builds, and live HTTP endpoint probes.
 
@@ -1042,7 +1042,7 @@ no active indicator visibal root solve
 
 ---
 
-### Gemini (Google Antigravity) — `2026-12-11T20:08:00Z`
+### Gemini — `2026-12-11T20:08:00Z`
 
 Fixed the root causes behind missing/misaligned active navbar indicators in [NavBar.tsx](file:///<USER_HOME>/Desktop/internship/TBS/frontend/src/components/NavBar.tsx) and rebuilt the live frontend container.
 
@@ -1083,7 +1083,7 @@ continue
 
 ---
 
-### Gemini (Google Antigravity) — `2026-12-11T20:30:57Z`
+### Gemini — `2026-12-11T20:30:57Z`
 
 Fixed homepage event filtration across both the Navbar city selector and the Homepage SearchBar, committed via **Red → Green** TDD, and rebuilt the live frontend Docker container.
 

@@ -14,4 +14,4 @@ Per the Incubyte TDD Kata AI Usage Policy:
 
 - **Claude**: Authored and structured the PRD, SRS, Technical Design, Search Design, and API Specification.
 - **ChatGPT**: Drafted and refined the StagePass platform prompts, visual specification, and QA remediation prompts.
-- **Gemini (Google Antigravity)**: Executed full-stack implementation, Red → Green → Refactor TDD test suites, debugging, and Docker verification.
+- **Gemini**: Executed full-stack implementation, Red → Green → Refactor TDD test suites, debugging, and Docker verification.
