@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import { ConflictError, NotFoundError } from '../../domain/errors';
 import type { EventCategory } from '../../domain/types';
 
@@ -155,7 +155,62 @@ export class PrismaEventRepository implements EventRepository {
     return this.findById(id);
   }
 
-  async search(_query: EventSearchQuery): Promise<EventSearchResult> {
-    throw new Error('Not implemented');
+  async search(query: EventSearchQuery): Promise<EventSearchResult> {
+    const conditions: Prisma.EventWhereInput[] = [{ deletedAt: null }];
+
+    if (!query.includePast) {
+      conditions.push({ eventDate: { gt: query.now } });
+    }
+    if (query.q) {
+      conditions.push({
+        OR: [
+          { name: { contains: query.q, mode: 'insensitive' } },
+          { venue: { contains: query.q, mode: 'insensitive' } },
+        ],
+      });
+    }
+    if (query.name) {
+      conditions.push({ name: { contains: query.name, mode: 'insensitive' } });
+    }
+    if (query.venue) {
+      conditions.push({ venue: { contains: query.venue, mode: 'insensitive' } });
+    }
+    if (query.category) {
+      conditions.push({ category: query.category });
+    }
+    if (query.dateFrom) {
+      conditions.push({ eventDate: { gte: query.dateFrom } });
+    }
+    if (query.dateTo) {
+      conditions.push({ eventDate: { lte: query.dateTo } });
+    }
+    if (query.minPriceCents !== undefined) {
+      conditions.push({ priceCents: { gte: query.minPriceCents } });
+    }
+    if (query.maxPriceCents !== undefined) {
+      conditions.push({ priceCents: { lte: query.maxPriceCents } });
+    }
+
+    const where: Prisma.EventWhereInput = { AND: conditions };
+
+    const sortMap: Record<EventSortOption, Prisma.EventOrderByWithRelationInput[]> = {
+      date: [{ eventDate: 'asc' }, { id: 'asc' }],
+      '-date': [{ eventDate: 'desc' }, { id: 'asc' }],
+      price: [{ priceCents: 'asc' }, { eventDate: 'asc' }],
+      '-price': [{ priceCents: 'desc' }, { eventDate: 'asc' }],
+    };
+
+    const skip = (query.page - 1) * query.limit;
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.event.findMany({
+        where,
+        orderBy: sortMap[query.sort],
+        skip,
+        take: query.limit,
+      }),
+      this.prisma.event.count({ where }),
+    ]);
+
+    return { items, total };
   }
 }

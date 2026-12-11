@@ -1,8 +1,37 @@
 import type { NextFunction, Request, Response } from 'express';
-import type { CreateEventInput, EventService, UpdateEventInput } from './events.service';
+import type {
+  CreateEventInput,
+  EventService,
+  ListEventsInput,
+  SearchEventsInput,
+  UpdateEventInput,
+} from './events.service';
 
 export class EventsController {
   constructor(private readonly eventService: EventService) {}
+
+  list = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const result = await this.eventService.listUpcomingEvents(
+        req.query as unknown as ListEventsInput,
+      );
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  search = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const result = await this.eventService.searchEvents(
+        req.query as unknown as SearchEventsInput,
+        req.user!.role,
+      );
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  };
 
   getById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {

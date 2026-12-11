@@ -1,8 +1,59 @@
 import { z } from 'zod';
 import { EVENT_CATEGORIES } from '../../domain/types';
 
+function emptyToUndefined(value: unknown): unknown {
+  if (typeof value === 'string' && value.trim() === '') {
+    return undefined;
+  }
+  return value;
+}
+
+const optionalTrimmedString = z.preprocess(emptyToUndefined, z.string().trim().min(1).optional());
+
+const optionalDate = z.preprocess(
+  emptyToUndefined,
+  z.coerce.date({ invalid_type_error: 'Invalid date' }).optional(),
+);
+
+const optionalEndDate = z.preprocess((value) => {
+  const cleaned = emptyToUndefined(value);
+  if (typeof cleaned === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(cleaned.trim())) {
+    return `${cleaned.trim()}T23:59:59.999Z`;
+  }
+  return cleaned;
+}, z.coerce.date({ invalid_type_error: 'Invalid date' }).optional());
+
+const optionalNonNegNumber = z.preprocess(
+  emptyToUndefined,
+  z.coerce.number({ invalid_type_error: 'Price must be a number' }).min(0).optional(),
+);
+
 export const eventIdParamsSchema = z.object({
   id: z.string().uuid('Invalid event ID'),
+});
+
+export const listEventsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(12),
+  sort: z.enum(['date', '-date', 'price', '-price']).default('date'),
+});
+
+export const searchEventsQuerySchema = listEventsQuerySchema.extend({
+  q: optionalTrimmedString,
+  name: optionalTrimmedString,
+  venue: optionalTrimmedString,
+  category: z.preprocess(emptyToUndefined, z.enum(EVENT_CATEGORIES).optional()),
+  dateFrom: optionalDate,
+  dateTo: optionalEndDate,
+  minPrice: optionalNonNegNumber,
+  maxPrice: optionalNonNegNumber,
+  includePast: z.preprocess(
+    emptyToUndefined,
+    z
+      .enum(['true', 'false'])
+      .transform((v) => v === 'true')
+      .optional(),
+  ),
 });
 
 export const createEventBodySchema = z.object({

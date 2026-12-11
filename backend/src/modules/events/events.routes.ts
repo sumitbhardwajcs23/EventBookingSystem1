@@ -6,6 +6,8 @@ import {
   addSeatsBodySchema,
   createEventBodySchema,
   eventIdParamsSchema,
+  listEventsQuerySchema,
+  searchEventsQuerySchema,
   updateEventBodySchema,
 } from './events.schema';
 
@@ -14,6 +16,8 @@ export function createEventsRouter(controller: EventsController): Router {
 
   router.use(authenticate);
 
+  router.get('/', validate({ query: listEventsQuerySchema }), controller.list);
+  router.get('/search', validate({ query: searchEventsQuerySchema }), controller.search);
   router.get('/:id', validate({ params: eventIdParamsSchema }), controller.getById);
 
   router.post(
