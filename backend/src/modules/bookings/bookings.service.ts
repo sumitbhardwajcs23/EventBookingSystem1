@@ -110,7 +110,13 @@ export class BookingService {
     };
   }
 
-  async cancelBooking(_userId: string, _bookingId: string): Promise<PublicBooking> {
-    throw new Error('Not implemented');
+  async cancelBooking(userId: string, bookingId: string): Promise<PublicBooking> {
+    const now = this.clock.now();
+    const cancelled = await this.bookingRepository.cancelBookingAtomic({
+      bookingId,
+      userId,
+      now,
+    });
+    return toPublicBooking(cancelled, now);
   }
 }
