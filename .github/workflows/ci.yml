@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, frondendModification]
   pull_request:
     branches: [main]
 
@@ -27,7 +27,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Node.js 20
         uses: actions/setup-node@v4
@@ -45,6 +45,10 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
+
+      - name: Generate Prisma client
+        working-directory: backend
+        run: npx prisma generate
 
       - name: Lint backend
         working-directory: backend
@@ -71,7 +75,7 @@ jobs:
           JWT_EXPIRES_IN: 1h
           BCRYPT_COST: '10'
           CORS_ORIGIN: http://localhost:5173
-        run: npm test -- --coverage
+        run: npm run test:coverage
 
       - name: Lint frontend
         working-directory: frontend
