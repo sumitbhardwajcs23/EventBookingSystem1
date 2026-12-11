@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { CityProvider } from './context/CityContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider, useToast } from './context/ToastContext';
 import { AppRouter } from './routes/AppRouter';
@@ -14,9 +15,11 @@ function AppWithAuth() {
 
   return (
     <AuthProvider onSessionExpired={handleSessionExpired}>
-      <BrowserRouter>
-        <AppRouter />
-      </BrowserRouter>
+      <CityProvider>
+        <BrowserRouter>
+          <AppRouter />
+        </BrowserRouter>
+      </CityProvider>
     </AuthProvider>
   );
 }

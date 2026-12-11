@@ -8,13 +8,14 @@ import {
   List,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { getApiErrorMessage } from '../api/client';
 import { fetchCategories, fetchEventCities, fetchEvents } from '../api/events';
 import { CategoryList } from '../components/CategoryList';
 import { EmptyState } from '../components/EmptyState';
 import { EventGridSkeleton } from '../components/Skeleton';
 import { useAuth } from '../context/AuthContext';
+import { useCity } from '../context/CityContext';
 import { BookingModal } from '../features/events/BookingModal';
 import { EventCard } from '../features/events/EventCard';
 import { FilterPanel, type FilterState } from '../features/events/FilterPanel';
@@ -43,9 +44,13 @@ function parseFilters(params: URLSearchParams): FilterState & { page: number } {
 
 export function EventsPage() {
   const { isAuthenticated } = useAuth();
+  const { selectedCity, setSelectedCity } = useCity();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const parsed = useMemo(() => parseFilters(searchParams), [searchParams]);
+
+  const isOffersAlias = parsed.category.toLowerCase() === 'offers';
+  const effectiveCity = parsed.city || '';
 
   const [searchInput, setSearchInput] = useState(parsed.q);
   const debouncedSearch = useDebounce(searchInput, 300);
@@ -55,6 +60,12 @@ export function EventsPage() {
   useEffect(() => {
     setSearchInput(parsed.q);
   }, [parsed.q]);
+
+  useEffect(() => {
+    if (parsed.city && parsed.city !== selectedCity) {
+      setSelectedCity(parsed.city);
+    }
+  }, [parsed.city, selectedCity, setSelectedCity]);
 
   useEffect(() => {
     if (debouncedSearch !== searchInput) return;
@@ -92,6 +103,9 @@ export function EventsPage() {
         next.delete(key);
       }
     }
+    if (patch.city !== undefined) {
+      setSelectedCity(patch.city);
+    }
     if (merged.availableOnly) {
       next.set('availableOnly', 'true');
     } else {
@@ -108,6 +122,7 @@ export function EventsPage() {
 
   const clearFilters = () => {
     setSearchInput('');
+    setSelectedCity('');
     setSearchParams({});
   };
 
@@ -124,8 +139,9 @@ export function EventsPage() {
   const queryParams = useMemo(
     () => ({
       q: parsed.q || undefined,
-      category: parsed.category || undefined,
-      city: parsed.city || undefined,
+      category: !isOffersAlias && parsed.category ? parsed.category : undefined,
+      featured: isOffersAlias ? true : undefined,
+      city: effectiveCity || undefined,
       availableOnly: parsed.availableOnly || undefined,
       dateFrom: parsed.dateFrom || undefined,
       dateTo: parsed.dateTo || undefined,
@@ -135,7 +151,7 @@ export function EventsPage() {
       page: parsed.page,
       limit: 12,
     }),
-    [parsed],
+    [parsed, isOffersAlias, effectiveCity],
   );
 
   const hasFilters = Boolean(
@@ -223,6 +239,21 @@ export function EventsPage() {
         activeCategory={parsed.category}
         onSelectCategory={(slug) => updateFilters({ category: slug })}
       />
+
+      {isOffersAlias && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-primary-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-100"
+        >
+          <span>Showing featured StagePass events eligible for promotional offers.</span>
+          <Link
+            to="/offers"
+            className="font-semibold text-primary-600 underline hover:text-primary-700 dark:text-primary-400"
+          >
+            View Active Offers →
+          </Link>
+        </div>
+      )}
 
       <FilterPanel
         searchText={searchInput}

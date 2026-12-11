@@ -9,5 +9,6 @@ afterEach(() => {
   server.resetHandlers();
   resetMockDb();
   localStorage.clear();
+  sessionStorage.clear();
 });
 afterAll(() => server.close());

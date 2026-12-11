@@ -12,6 +12,7 @@ import { HomePage } from '../pages/HomePage';
 import { LoginPage } from '../pages/LoginPage';
 import { MyBookingsPage } from '../pages/MyBookingsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
+import { OffersPage } from '../pages/OffersPage';
 import { ProfilePage } from '../pages/ProfilePage';
 import { RegisterPage } from '../pages/RegisterPage';
 import { AdminRoute } from './AdminRoute';
@@ -24,6 +25,7 @@ export function AppRouter() {
         <Route path="/" element={<HomePage />} />
         <Route path="/events" element={<EventsPage />} />
         <Route path="/events/:id" element={<EventDetailsPage />} />
+        <Route path="/offers" element={<OffersPage />} />
         <Route path="/about" element={<AboutPage />} />
 
         <Route element={<ProtectedRoute />}>

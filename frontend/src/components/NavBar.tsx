@@ -13,20 +13,30 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchEventCities } from '../api/events';
 import { useAuth } from '../context/AuthContext';
+import { useCity } from '../context/CityContext';
 import { useTheme } from '../context/ThemeContext';
 import { StagePassLogo } from './StagePassLogo';
 
 export function NavBar() {
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
+  const { selectedCity, setSelectedCity } = useCity();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [selectedCity, setSelectedCity] = useState('');
   const profileRef = useRef<HTMLDivElement>(null);
+
+  const urlCity = searchParams.get('city');
+  useEffect(() => {
+    if (location.pathname === '/events' && urlCity !== null && urlCity !== selectedCity) {
+      setSelectedCity(urlCity);
+    }
+  }, [location.pathname, urlCity, selectedCity, setSelectedCity]);
 
   const citiesQuery = useQuery({
     queryKey: ['events', 'cities'],
@@ -52,11 +62,25 @@ export function NavBar() {
 
   const handleCitySelect = (city: string) => {
     setSelectedCity(city);
-    if (city) {
-      navigate(`/events?city=${encodeURIComponent(city)}`);
-    } else {
-      navigate('/events');
+    if (location.pathname === '/events') {
+      const next = new URLSearchParams(searchParams);
+      if (city) {
+        next.set('city', city);
+      } else {
+        next.delete('city');
+      }
+      next.delete('page');
+      setSearchParams(next);
     }
+  };
+
+  const handleQuickSearchNav = () => {
+    const params = new URLSearchParams();
+    if (selectedCity) {
+      params.set('city', selectedCity);
+    }
+    const qs = params.toString();
+    navigate(qs ? `/events?${qs}` : '/events');
   };
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
@@ -101,12 +125,9 @@ export function NavBar() {
           >
             Theatre
           </Link>
-          <a
-            href="/#offers"
-            className="whitespace-nowrap px-1.5 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-primary-900 dark:text-slate-300 dark:hover:text-white"
-          >
+          <NavLink to="/offers" className={navLinkClass}>
             Offers
-          </a>
+          </NavLink>
           <NavLink to="/my-bookings" className={navLinkClass}>
             My Bookings
           </NavLink>
@@ -141,7 +162,7 @@ export function NavBar() {
 
           <button
             type="button"
-            onClick={() => navigate('/events')}
+            onClick={handleQuickSearchNav}
             aria-label="Quick search events"
             className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
           >
@@ -284,6 +305,9 @@ export function NavBar() {
             >
               Theatre
             </Link>
+            <NavLink to="/offers" onClick={() => setMenuOpen(false)} className={navLinkClass}>
+              Offers
+            </NavLink>
             <NavLink to="/my-bookings" onClick={() => setMenuOpen(false)} className={navLinkClass}>
               My Bookings
             </NavLink>

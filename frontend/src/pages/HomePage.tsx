@@ -21,15 +21,17 @@ import { EventCarousel } from '../components/carousel/EventCarousel';
 import { FeaturedEventCarousel } from '../components/carousel/FeaturedEventCarousel';
 import { HeroCarousel } from '../components/carousel/HeroCarousel';
 import { useAuth } from '../context/AuthContext';
+import { useCity } from '../context/CityContext';
 import { BookingModal } from '../features/events/BookingModal';
 import { EventCard } from '../features/events/EventCard';
 import type { EventItem } from '../types/api';
 
 export function HomePage() {
   const { isAuthenticated } = useAuth();
+  const { selectedCity } = useCity();
   const navigate = useNavigate();
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
-  const [nearCity, setNearCity] = useState('');
+  const [nearCity, setNearCity] = useState(selectedCity);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterFeedback, setNewsletterFeedback] = useState<{
     type: 'success' | 'error';
@@ -42,10 +44,14 @@ export function HomePage() {
   });
 
   useEffect(() => {
+    if (selectedCity && selectedCity !== nearCity) {
+      setNearCity(selectedCity);
+      return;
+    }
     if (!nearCity && citiesQuery.data && citiesQuery.data.length > 0) {
       setNearCity(citiesQuery.data[0]!);
     }
-  }, [citiesQuery.data, nearCity]);
+  }, [citiesQuery.data, nearCity, selectedCity]);
 
   const categoriesQuery = useQuery({
     queryKey: ['categories'],

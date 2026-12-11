@@ -1,6 +1,7 @@
 import { Calendar, Layers, MapPin, RotateCcw, Search } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useCity } from '../context/CityContext';
 import type { CategoryItem } from '../types/api';
 
 interface SearchBarProps {
@@ -33,11 +34,18 @@ export function SearchBar({
   initialCategory = '',
   onSearch,
 }: SearchBarProps) {
+  const { selectedCity, setSelectedCity } = useCity();
   const [q, setQ] = useState(initialQuery);
   const [dateFrom, setDateFrom] = useState(initialDate);
-  const [city, setCity] = useState(initialCity);
+  const [city, setCity] = useState(initialCity || selectedCity);
   const [category, setCategory] = useState(initialCategory);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!initialCity && selectedCity !== city) {
+      setCity(selectedCity);
+    }
+  }, [selectedCity, initialCity, city]);
 
   const catOptions = categories && categories.length > 0 ? categories : DEFAULT_CATEGORIES;
 
@@ -60,6 +68,7 @@ export function SearchBar({
     setQ('');
     setDateFrom('');
     setCity('');
+    setSelectedCity('');
     setCategory('');
   };
 
@@ -95,7 +104,10 @@ export function SearchBar({
           id="hero-search-city"
           aria-label="All Cities"
           value={city}
-          onChange={(e) => setCity(e.target.value)}
+          onChange={(e) => {
+            setCity(e.target.value);
+            setSelectedCity(e.target.value);
+          }}
           className="w-full bg-transparent text-sm text-slate-700 focus:outline-none dark:bg-slate-900 dark:text-slate-200"
         >
           <option value="">All Cities</option>
