@@ -1,15 +1,48 @@
-export function App() {
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useCallback, useMemo } from 'react';
+import { BrowserRouter } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
+import { ToastProvider, useToast } from './context/ToastContext';
+import { AppRouter } from './routes/AppRouter';
+
+function AppWithAuth() {
+  const { showToast } = useToast();
+  const handleSessionExpired = useCallback(() => {
+    showToast('Your session expired. Please sign in again.', 'info');
+  }, [showToast]);
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6 dark:bg-slate-950">
-      <div className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <h1 className="text-2xl font-bold text-primary-900 dark:text-primary-200">
-          StagePass Event Ticket Booking
-        </h1>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-          Application foundation initialized.
-        </p>
-      </div>
-    </div>
+    <AuthProvider onSessionExpired={handleSessionExpired}>
+      <BrowserRouter>
+        <AppRouter />
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}
+
+export function App() {
+  const queryClient = useMemo(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            retry: false,
+            staleTime: 30_000,
+          },
+        },
+      }),
+    [],
+  );
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <ToastProvider>
+          <AppWithAuth />
+        </ToastProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
   );
 }
 
