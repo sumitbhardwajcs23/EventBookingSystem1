@@ -1,0 +1,101 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { App } from '../App';
+import { mockDb, server } from './mswServer';
+
+describe('QA Remediation — Priority 1 Regression Tests (BUG 1 & BUG 2)', () => {
+  it('BUG 1: clicking Offers in navbar navigates to /offers, supports direct load, and handles empty offers + ?category=Offers without bouncing to /', async () => {
+    const user = userEvent.setup();
+    window.history.pushState({}, '', '/events');
+    render(<App />);
+
+    const nav = screen.getByRole('navigation', { name: /primary navigation/i });
+    const offersLink = within(nav).getByRole('link', { name: /^offers$/i });
+    expect(offersLink).toHaveAttribute('href', '/offers');
+
+    await user.click(offersLink);
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/offers');
+    });
+    expect(
+      await screen.findByRole('heading', { name: /exclusive stagepass offers/i }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Early Bird Tickets')).toBeInTheDocument();
+
+    // Empty offers state when API returns no active promotions
+    server.use(
+      http.get('http://localhost:4000/api/promotions', () => HttpResponse.json({ data: [] })),
+    );
+    window.history.pushState({}, '', '/offers');
+    render(<App />);
+    expect(await screen.findByText(/no active offers available right now/i)).toBeInTheDocument();
+
+    // Direct /events?category=Offers must NOT unexpectedly redirect to /
+    window.history.pushState({}, '', '/events?category=Offers');
+    render(<App />);
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/events');
+    });
+    expect(await screen.findByRole('link', { name: /view active offers/i })).toBeInTheDocument();
+  });
+
+  it('BUG 2: synchronizes selected city between Navbar, Search navigation, /events FilterPanel, and URL query params', async () => {
+    mockDb.events.push({
+      id: 'e8888888-8888-4888-8888-888888888888',
+      eventCode: 'FES-002',
+      name: 'Jaipur Rhythm & Folk Festival',
+      description: 'Desert folk showcase.',
+      venue: 'Jawahar Kala Kendra',
+      address: 'JLN Marg, Jaipur',
+      city: 'Jaipur',
+      category: 'festivals',
+      organizer: 'Heritage Arts Trust',
+      imageUrl: '/images/event-sufi.jpg',
+      isFeatured: false,
+      isDemo: true,
+      eventDate: new Date(Date.now() + 28 * 86400_000).toISOString(),
+      ticketPrice: 799,
+      totalSeats: 260,
+      seatsAvailable: 205,
+      seatsSold: 55,
+    });
+
+    const user = userEvent.setup();
+    window.history.pushState({}, '', '/login');
+    render(<App />);
+
+    const navCity = screen.getByLabelText(/choose city/i);
+    await waitFor(() => {
+      expect(within(navCity).getByRole('option', { name: 'Jaipur' })).toBeInTheDocument();
+    });
+
+    await user.selectOptions(navCity, 'Jaipur');
+    expect(navCity).toHaveValue('Jaipur');
+
+    // Click Search in Navbar and submit -> navigates to /events?city=Jaipur
+    await user.click(screen.getByRole('button', { name: /quick search events/i }));
+    const searchInput = screen.queryByLabelText(/search catalog from navbar/i);
+    if (searchInput) {
+      await user.type(searchInput, '{Enter}');
+    }
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/events');
+      expect(window.location.search).toContain('city=Jaipur');
+    });
+
+    // Both Navbar and FilterPanel city selects reflect Jaipur, and only Jaipur events render
+    expect(screen.getByLabelText(/choose city/i)).toHaveValue('Jaipur');
+    expect(screen.getByLabelText(/^city$/i)).toHaveValue('Jaipur');
+    expect(await screen.findByText('Jaipur Rhythm & Folk Festival')).toBeInTheDocument();
+    expect(screen.queryByText('Indie Rock Night')).not.toBeInTheDocument();
+
+    // Resetting to All cities clears ?city from URL and resets Navbar dropdown
+    await user.selectOptions(screen.getByLabelText(/^city$/i), '');
+    await waitFor(() => {
+      expect(window.location.search).not.toContain('city=');
+      expect(screen.getByLabelText(/choose city/i)).toHaveValue('');
+    });
+  });
+});
