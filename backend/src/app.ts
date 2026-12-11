@@ -30,6 +30,10 @@ export function createApp() {
     );
   }
 
+  app.get('/api/health', (_req, res) => {
+    res.status(200).json({ status: 'ok' });
+  });
+
   app.use((_req, _res, next) => {
     next(new NotFoundError('Endpoint not found', 'NOT_FOUND'));
   });

@@ -6,6 +6,7 @@
     "lib": ["ES2022"],
     "outDir": "./dist",
     "rootDir": ".",
+    "typeRoots": ["./node_modules/@types"],
     "strict": true,
     "noImplicitAny": true,
     "strictNullChecks": true,
