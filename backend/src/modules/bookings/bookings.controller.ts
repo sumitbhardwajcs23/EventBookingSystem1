@@ -29,4 +29,13 @@ export class BookingsController {
       next(err);
     }
   };
+
+  cancel = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const booking = await this.bookingService.cancelBooking(req.user!.userId, req.params.id!);
+      res.status(200).json(booking);
+    } catch (err) {
+      next(err);
+    }
+  };
 }

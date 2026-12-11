@@ -7,6 +7,10 @@ function emptyToUndefined(value: unknown): unknown {
   return value;
 }
 
+export const bookingIdParamsSchema = z.object({
+  id: z.string().uuid('Invalid booking ID'),
+});
+
 export const bookTicketsBodySchema = z.object({
   tickets: z
     .number({

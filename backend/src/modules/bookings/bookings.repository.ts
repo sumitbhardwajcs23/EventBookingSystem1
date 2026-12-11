@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
-import { ConflictError, NotFoundError } from '../../domain/errors';
+import { ConflictError, ForbiddenError, NotFoundError } from '../../domain/errors';
 
 export interface BookingEventSummary {
   name: string;
@@ -140,11 +140,64 @@ export class PrismaBookingRepository implements BookingRepository {
     return { items, total };
   }
 
-  async cancelBookingAtomic(_input: {
+  async cancelBookingAtomic(input: {
     bookingId: string;
     userId: string;
     now: Date;
   }): Promise<BookingWithEventRecord> {
-    throw new Error('Not implemented');
+    return this.prisma.$transaction(async (tx) => {
+      const lockedRows = await tx.$queryRaw<
+        Array<{
+          id: string;
+          user_id: string;
+          event_id: string;
+          tickets: number;
+          status: string;
+        }>
+      >`
+        SELECT id, user_id, event_id, tickets, status::text
+        FROM bookings
+        WHERE id = ${input.bookingId}::uuid
+        FOR UPDATE
+      `;
+
+      const locked = lockedRows[0];
+      if (!locked) {
+        throw new NotFoundError('Booking not found.', 'BOOKING_NOT_FOUND');
+      }
+      if (locked.user_id !== input.userId) {
+        throw new ForbiddenError('You can only cancel your own bookings.', 'NOT_BOOKING_OWNER');
+      }
+      if (locked.status === 'CANCELLED') {
+        throw new ConflictError('Booking has already been cancelled.', 'ALREADY_CANCELLED');
+      }
+
+      const event = await tx.event.findUnique({
+        where: { id: locked.event_id },
+        select: { eventDate: true },
+      });
+
+      if (!event || event.eventDate.getTime() <= input.now.getTime()) {
+        throw new ConflictError('Cannot cancel after the event has started.', 'EVENT_STARTED');
+      }
+
+      await tx.$executeRaw`
+        UPDATE events
+        SET seats_available = seats_available + ${locked.tickets},
+            updated_at = NOW()
+        WHERE id = ${locked.event_id}::uuid
+      `;
+
+      return tx.booking.update({
+        where: { id: locked.id },
+        data: {
+          status: 'CANCELLED',
+          cancelledAt: input.now,
+        },
+        include: {
+          event: { select: EVENT_SUMMARY_SELECT },
+        },
+      });
+    });
   }
 }
