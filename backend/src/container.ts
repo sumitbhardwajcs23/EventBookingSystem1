@@ -4,6 +4,12 @@ import { SystemClock, type Clock } from './domain/clock';
 import { AuthController } from './modules/auth/auth.controller';
 import { PrismaUserRepository, type UserRepository } from './modules/auth/auth.repository';
 import { AuthService } from './modules/auth/auth.service';
+import { BookingsController } from './modules/bookings/bookings.controller';
+import {
+  PrismaBookingRepository,
+  type BookingRepository,
+} from './modules/bookings/bookings.repository';
+import { BookingService } from './modules/bookings/bookings.service';
 import { EventsController } from './modules/events/events.controller';
 import { PrismaEventRepository, type EventRepository } from './modules/events/events.repository';
 import { EventService } from './modules/events/events.service';
@@ -17,6 +23,9 @@ export interface Container {
   eventRepository: EventRepository;
   eventService: EventService;
   eventsController: EventsController;
+  bookingRepository: BookingRepository;
+  bookingService: BookingService;
+  bookingsController: BookingsController;
 }
 
 export function createContainer(clock: Clock = new SystemClock()): Container {
@@ -34,6 +43,10 @@ export function createContainer(clock: Clock = new SystemClock()): Container {
   const eventService = new EventService(eventRepository, clock);
   const eventsController = new EventsController(eventService);
 
+  const bookingRepository = new PrismaBookingRepository(prisma);
+  const bookingService = new BookingService(bookingRepository, clock);
+  const bookingsController = new BookingsController(bookingService);
+
   return {
     prisma,
     clock,
@@ -43,5 +56,8 @@ export function createContainer(clock: Clock = new SystemClock()): Container {
     eventRepository,
     eventService,
     eventsController,
+    bookingRepository,
+    bookingService,
+    bookingsController,
   };
 }

@@ -1,0 +1,32 @@
+import type { NextFunction, Request, Response } from 'express';
+import type { BookingService, GetMyBookingsInput } from './bookings.service';
+
+export class BookingsController {
+  constructor(private readonly bookingService: BookingService) {}
+
+  book = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { tickets } = req.body as { tickets: number };
+      const booking = await this.bookingService.bookTickets(
+        req.user!.userId,
+        req.params.id!,
+        tickets,
+      );
+      res.status(201).json(booking);
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  getMyBookings = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const result = await this.bookingService.getMyBookings(
+        req.user!.userId,
+        req.query as unknown as GetMyBookingsInput,
+      );
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  };
+}

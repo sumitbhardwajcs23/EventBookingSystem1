@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { authenticate, requireRole } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
+import type { BookingsController } from '../bookings/bookings.controller';
+import { bookTicketsBodySchema } from '../bookings/bookings.schema';
 import type { EventsController } from './events.controller';
 import {
   addSeatsBodySchema,
@@ -11,7 +13,10 @@ import {
   updateEventBodySchema,
 } from './events.schema';
 
-export function createEventsRouter(controller: EventsController): Router {
+export function createEventsRouter(
+  controller: EventsController,
+  bookingsController?: BookingsController,
+): Router {
   const router = Router();
 
   router.use(authenticate);
@@ -51,6 +56,18 @@ export function createEventsRouter(controller: EventsController): Router {
     }),
     controller.addSeats,
   );
+
+  if (bookingsController) {
+    router.post(
+      '/:id/book',
+      validate({
+        params: eventIdParamsSchema,
+        body: bookTicketsBodySchema,
+        bodyErrorCode: 'INVALID_TICKET_COUNT',
+      }),
+      bookingsController.book,
+    );
+  }
 
   return router;
 }
