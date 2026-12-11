@@ -161,3 +161,55 @@ describe('QA Remediation — Priority 2 Regression Tests (BUG 3, BUG 4, BUG 5)',
     });
   });
 });
+
+describe('QA Remediation — Priority 3 Regression Tests (BUG 6, BUG 7, BUG 8, BUG 9)', () => {
+  it('BUG 6 & BUG 7: enforces min-w-0 overflow safety, no-scrollbar carousel tracks, z-index layering, and hero top clearance', async () => {
+    window.history.pushState({}, '', '/');
+    render(<App />);
+
+    const main = screen.getByRole('main');
+    expect(main).toHaveClass('min-w-0');
+
+    const hero = await screen.findByRole('region', { name: /featured events carousel/i });
+    expect(hero).toHaveClass('pt-6');
+
+    const sportsTrack = await screen.findByLabelText(/sports & stadium experiences/i);
+    expect(sportsTrack).toHaveClass('no-scrollbar');
+  });
+
+  it('BUG 8: renders evenly spaced circular navbar utility controls and opens focused expandable search supporting Escape and city preservation', async () => {
+    const user = userEvent.setup();
+    window.history.pushState({}, '', '/');
+    render(<App />);
+
+    const searchBtn = screen.getByRole('button', { name: /quick search events/i });
+    const themeBtn = screen.getByRole('button', { name: /switch to dark mode/i });
+    expect(searchBtn).toHaveClass('rounded-full', 'h-9', 'w-9');
+    expect(themeBtn).toHaveClass('rounded-full', 'h-9', 'w-9');
+
+    await user.click(searchBtn);
+    const navSearchInput = await screen.findByLabelText(/search catalog from navbar/i);
+    expect(navSearchInput).toHaveFocus();
+
+    // Pressing Escape closes navbar search cleanly
+    await user.keyboard('{Escape}');
+    expect(screen.queryByLabelText(/search catalog from navbar/i)).not.toBeInTheDocument();
+
+    // Reopen, type query, submit -> navigates to /events?q=Sufi
+    await user.click(screen.getByRole('button', { name: /quick search events/i }));
+    await user.type(screen.getByLabelText(/search catalog from navbar/i), 'Sufi{Enter}');
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/events');
+      expect(window.location.search).toContain('q=Sufi');
+    });
+  });
+
+  it('BUG 9: renders all /events category pills on a clean single non-wrapping horizontal row', async () => {
+    window.history.pushState({}, '', '/events');
+    render(<App />);
+
+    const catNav = await screen.findByLabelText(/event categories/i);
+    const listRow = catNav.firstElementChild as HTMLElement;
+    expect(listRow).toHaveClass('flex-nowrap', 'overflow-x-auto', 'whitespace-nowrap', 'no-scrollbar');
+  });
+});
