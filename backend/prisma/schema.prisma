@@ -49,8 +49,10 @@ model Event {
   address        String    @default("") @db.VarChar(255)
   city           String    @default("") @db.VarChar(100)
   category       String    @db.VarChar(50)
+  organizer      String    @default("StagePass Live") @db.VarChar(120)
   imageUrl       String?   @map("image_url") @db.VarChar(500)
   isFeatured     Boolean   @default(false) @map("is_featured")
+  isDemo         Boolean   @default(false) @map("is_demo")
   eventDate      DateTime  @map("event_date") @db.Timestamptz
   priceCents     Int       @map("price_cents")
   totalSeats     Int       @map("total_seats")
@@ -67,6 +69,30 @@ model Event {
   @@index([city])
   @@index([priceCents])
   @@map("events")
+}
+
+model Promotion {
+  id            String   @id @default(uuid()) @db.Uuid
+  code          String   @unique @db.VarChar(40)
+  title         String   @db.VarChar(120)
+  description   String   @default("")
+  badgeText     String   @map("badge_text") @db.VarChar(50)
+  discountLabel String   @map("discount_label") @db.VarChar(60)
+  minTickets    Int      @default(1) @map("min_tickets")
+  isActive      Boolean  @default(true) @map("is_active")
+  isDemo        Boolean  @default(true) @map("is_demo")
+  sortOrder     Int      @default(0) @map("sort_order")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("promotions")
+}
+
+model NewsletterSubscription {
+  id        String   @id @default(uuid()) @db.Uuid
+  email     String   @unique @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("newsletter_subscriptions")
 }
 
 model Booking {
