@@ -10,6 +10,6 @@
 | M5 | Verified | Passed (80 tests; 97.92% lines, 93.41% branches) | Committed |
 | M6 | Verified | Passed (5 Vitest tests + build) | Committed |
 | M7 | Verified | Passed (9 Vitest tests + build) | Committed |
-| M8 | Pending | Pending | Pending |
+| M8 | In Progress | Pending | Pending |
 | M9 | Pending | Pending | Pending |
 | M10 | Pending | Pending | Pending |
