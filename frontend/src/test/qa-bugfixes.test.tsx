@@ -269,4 +269,47 @@ describe('QA Remediation — Priority 3 Regression Tests (BUG 6, BUG 7, BUG 8, B
     expect(myBookingsLink).toHaveAttribute('aria-current', 'page');
     expect(myBookingsLink).toHaveClass('bg-primary-50', 'text-primary-700', 'font-semibold');
   });
+
+  it('HOMEPAGE FILTRATION: filters homepage events live when changing city in navbar or changing filters in SearchBar', async () => {
+    const user = userEvent.setup();
+    window.history.pushState({}, '', '/');
+    render(<App />);
+
+    // Default unfiltered homepage shows Delhi + Mumbai events
+    expect((await screen.findAllByText('Indie Rock Night')).length).toBeGreaterThan(0);
+
+    // Selecting Mumbai in Navbar city selector filters homepage results live without leaving /
+    const navCity = screen.getByLabelText(/choose city/i);
+    await waitFor(() => {
+      expect(within(navCity).getByRole('option', { name: 'Mumbai' })).toBeInTheDocument();
+    });
+    await user.selectOptions(navCity, 'Mumbai');
+
+    const matchingSection = await screen.findByRole('region', { name: /filtered events results/i });
+    expect(within(matchingSection).getByText('Midnight Jazz Session')).toBeInTheDocument();
+    expect(within(matchingSection).queryByText('Indie Rock Night')).not.toBeInTheDocument();
+
+    // Selecting All Cities clears city filter on homepage
+    await user.selectOptions(navCity, '');
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: /filtered events results/i })).not.toBeInTheDocument();
+    });
+
+    // Changing category in Hero SearchBar filters live on homepage without leaving /
+    const searchForm = screen.getByRole('form', { name: /search events/i });
+    const categorySelect = within(searchForm).getByLabelText(/select category/i);
+    await user.selectOptions(categorySelect, 'sports');
+
+    const sportsResults = await screen.findByRole('region', { name: /filtered events results/i });
+    expect(
+      await within(sportsResults).findByText('International Cricket Championship'),
+    ).toBeInTheDocument();
+    expect(within(sportsResults).queryByText('Indie Rock Night')).not.toBeInTheDocument();
+
+    // Clicking Clear Filters restores default homepage view
+    await user.click(within(searchForm).getByRole('button', { name: /clear filters/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: /filtered events results/i })).not.toBeInTheDocument();
+    });
+  });
 });
