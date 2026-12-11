@@ -1,0 +1,407 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  AlertCircle,
+  ArrowLeft,
+  Calendar,
+  CheckCircle2,
+  MapPin,
+  Minus,
+  Plus,
+  ShieldCheck,
+  Ticket,
+  Users,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { bookTicketsApi } from '../api/bookings';
+import { getApiErrorMessage } from '../api/client';
+import { fetchEventById } from '../api/events';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import type { BookingItem } from '../types/api';
+import {
+  formatCurrency,
+  formatEventDate,
+  getCategoryMeta,
+  getEventBannerUrl,
+  getEventCityDisplay,
+} from '../utils/format';
+
+export function EventDetailsPage() {
+  const { id } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  const { showToast } = useToast();
+  const queryClient = useQueryClient();
+
+  const initialTicketsParam = Number(
+    searchParams.get('tickets') ??
+      (location.state as { pendingTickets?: number } | null)?.pendingTickets ??
+      1,
+  );
+  const [tickets, setTickets] = useState(
+    Number.isInteger(initialTicketsParam) && initialTicketsParam >= 1 ? initialTicketsParam : 1,
+  );
+  const [confirmedBooking, setConfirmedBooking] = useState<BookingItem | null>(null);
+  const [bookingError, setBookingError] = useState<string | null>(null);
+
+  const eventQuery = useQuery({
+    queryKey: ['events', 'detail', id],
+    queryFn: () => fetchEventById(id!),
+    enabled: Boolean(id),
+  });
+
+  useEffect(() => {
+    if (eventQuery.data && eventQuery.data.seatsAvailable > 0) {
+      setTickets((prev) => Math.min(Math.max(1, prev), eventQuery.data.seatsAvailable));
+    }
+  }, [eventQuery.data]);
+
+  const bookMutation = useMutation({
+    mutationFn: (count: number) => bookTicketsApi(id!, count),
+    onSuccess: async (booking) => {
+      setBookingError(null);
+      setConfirmedBooking(booking);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['events'] }),
+        queryClient.invalidateQueries({ queryKey: ['bookings', 'me'] }),
+      ]);
+      showToast(
+        `Confirmed ${booking.tickets} ticket${booking.tickets > 1 ? 's' : ''} for ${booking.event.name}!`,
+        'success',
+      );
+    },
+    onError: (err) => {
+      setBookingError(getApiErrorMessage(err, 'Unable to complete booking.'));
+    },
+  });
+
+  if (eventQuery.isLoading) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="animate-pulse space-y-6">
+          <div className="h-72 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+          <div className="h-8 w-1/2 rounded bg-slate-200 dark:bg-slate-800" />
+          <div className="h-32 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+        </div>
+      </div>
+    );
+  }
+
+  if (eventQuery.isError || !eventQuery.data) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16 text-center sm:px-6 lg:px-8">
+        <AlertCircle className="mx-auto h-12 w-12 text-rose-500" />
+        <h1 className="mt-4 text-2xl font-bold text-primary-900 dark:text-white">
+          Event not found
+        </h1>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+          {eventQuery.error
+            ? getApiErrorMessage(eventQuery.error)
+            : 'This event may have been removed.'}
+        </p>
+        <Link
+          to="/events"
+          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to events
+        </Link>
+      </div>
+    );
+  }
+
+  const event = eventQuery.data;
+  const isStarted = new Date(event.eventDate).getTime() <= Date.now();
+  const isSoldOut = event.seatsAvailable === 0;
+  const unavailable = isStarted || isSoldOut;
+  const statusLabel = isStarted
+    ? 'Completed'
+    : isSoldOut
+      ? 'Sold Out'
+      : event.seatsAvailable <= 10
+        ? `Only ${event.seatsAvailable} seats left`
+        : 'Available for Booking';
+
+  const catMeta = getCategoryMeta(event.category);
+  const cityDisplay = getEventCityDisplay(event);
+  const totalPrice = tickets * event.ticketPrice;
+
+  const handleBookNow = () => {
+    setBookingError(null);
+    if (!isAuthenticated) {
+      navigate(
+        `/login?redirect=${encodeURIComponent(`/events/${event.id}`)}&tickets=${tickets}`,
+        {
+          state: {
+            redirectTo: `/events/${event.id}`,
+            pendingTickets: tickets,
+            eventName: event.name,
+          },
+        },
+      );
+      return;
+    }
+    bookMutation.mutate(tickets);
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+      <Link
+        to="/events"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-primary-600 dark:text-slate-300"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to all events
+      </Link>
+
+      <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="relative h-64 w-full sm:h-80 lg:h-96">
+          <img
+            src={getEventBannerUrl(event)}
+            alt={event.name}
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
+          <div className="absolute bottom-5 left-5 right-5 flex flex-wrap items-end justify-between gap-4 text-white">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-primary-600 px-3 py-0.5 text-xs font-semibold">
+                  {catMeta.label}
+                </span>
+                <span className="rounded-full bg-white/20 px-2.5 py-0.5 font-mono text-xs backdrop-blur">
+                  {event.eventCode}
+                </span>
+              </div>
+              <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-4xl">
+                {event.name}
+              </h1>
+            </div>
+
+            <span
+              className={`rounded-full px-3.5 py-1 text-xs font-bold shadow ${
+                isSoldOut
+                  ? 'bg-rose-600 text-white'
+                  : isStarted
+                    ? 'bg-slate-700 text-white'
+                    : 'bg-emerald-500 text-white'
+              }`}
+            >
+              {statusLabel}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
+        <div className="space-y-6 lg:col-span-7">
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <h2 className="text-lg font-bold text-primary-900 dark:text-white">
+              About This Event
+            </h2>
+            <p className="mt-3 leading-relaxed text-slate-600 dark:text-slate-300">
+              {event.description ||
+                `Join us live for ${event.name} at ${event.venue}, ${cityDisplay}. Instant e-ticket confirmation upon booking.`}
+            </p>
+          </section>
+
+          <section className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2">
+            <div className="flex items-start gap-3">
+              <Calendar className="mt-0.5 h-5 w-5 shrink-0 text-primary-600" />
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Date &amp; Time
+                </p>
+                <p className="mt-0.5 text-sm font-semibold text-primary-900 dark:text-white">
+                  {formatEventDate(event.eventDate)}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-primary-600" />
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Venue &amp; City
+                </p>
+                <p className="mt-0.5 text-sm font-semibold text-primary-900 dark:text-white">
+                  {event.venue} · {cityDisplay}
+                </p>
+                {event.address && (
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    {event.address}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <Users className="mt-0.5 h-5 w-5 shrink-0 text-primary-600" />
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Seat Capacity
+                </p>
+                <p className="mt-0.5 text-sm font-semibold text-primary-900 dark:text-white">
+                  {event.seatsAvailable} available of {event.totalSeats} total seats
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <Ticket className="mt-0.5 h-5 w-5 shrink-0 text-primary-600" />
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Ticket Price
+                </p>
+                <p className="mt-0.5 text-sm font-semibold text-primary-900 dark:text-white">
+                  {formatCurrency(event.ticketPrice)} per ticket
+                </p>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <aside className="lg:col-span-5">
+          <div className="sticky top-24 rounded-2xl border border-slate-200 bg-white p-6 shadow-md dark:border-slate-800 dark:bg-slate-900">
+            <h2 className="text-lg font-bold text-primary-900 dark:text-white">
+              Booking Summary
+            </h2>
+
+            {confirmedBooking ? (
+              <div className="mt-4 space-y-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950/40">
+                <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-200">
+                  <CheckCircle2 className="h-5 w-5 shrink-0" />
+                  <p className="font-bold">Booking Confirmed!</p>
+                </div>
+                <div className="space-y-1 text-sm text-emerald-900 dark:text-emerald-100">
+                  <p>
+                    Booking ID: <span className="font-mono">{confirmedBooking.id}</span>
+                  </p>
+                  <p>Tickets: {confirmedBooking.tickets}</p>
+                  <p>Total Paid: {formatCurrency(confirmedBooking.totalPrice)}</p>
+                </div>
+                <div className="flex gap-2 pt-1">
+                  <Link
+                    to="/my-bookings"
+                    className="flex-1 rounded-xl bg-primary-600 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-primary-700"
+                  >
+                    View My Bookings
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmedBooking(null)}
+                    className="rounded-xl border border-emerald-300 px-3 py-2 text-sm font-medium text-emerald-900 dark:border-emerald-700 dark:text-emerald-100"
+                  >
+                    Book more
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                {bookingError && (
+                  <div
+                    role="alert"
+                    className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200"
+                  >
+                    {bookingError}
+                  </div>
+                )}
+
+                <div className="mt-5 space-y-4">
+                  <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
+                    <div>
+                      <p className="text-sm font-semibold text-primary-900 dark:text-white">
+                        Select Tickets
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        {event.seatsAvailable} seats left
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        aria-label="Decrease tickets"
+                        disabled={unavailable || tickets <= 1 || bookMutation.isPending}
+                        onClick={() => setTickets((t) => Math.max(1, t - 1))}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                      >
+                        <Minus className="h-4 w-4" />
+                      </button>
+                      <span
+                        data-testid="selected-tickets-count"
+                        aria-live="polite"
+                        className="w-6 text-center text-base font-bold text-primary-900 dark:text-white"
+                      >
+                        {tickets}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Increase tickets"
+                        disabled={
+                          unavailable ||
+                          tickets >= event.seatsAvailable ||
+                          bookMutation.isPending
+                        }
+                        onClick={() => setTickets((t) => Math.min(event.seatsAvailable, t + 1))}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 border-t border-slate-100 pt-4 text-sm dark:border-slate-800">
+                    <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                      <span>
+                        {tickets} × {formatCurrency(event.ticketPrice)}
+                      </span>
+                      <span>{formatCurrency(totalPrice)}</span>
+                    </div>
+                    <div className="flex justify-between text-base font-extrabold text-primary-900 dark:text-white">
+                      <span>Total Amount</span>
+                      <span className="text-primary-600 dark:text-primary-400">
+                        {formatCurrency(totalPrice)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={unavailable || bookMutation.isPending}
+                    onClick={handleBookNow}
+                    className="w-full rounded-xl bg-primary-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800"
+                  >
+                    {isStarted
+                      ? 'Event Completed'
+                      : isSoldOut
+                        ? 'Sold Out'
+                        : bookMutation.isPending
+                          ? 'Processing Booking...'
+                          : isAuthenticated
+                            ? 'Book Now'
+                            : 'Login to Book Now'}
+                  </button>
+
+                  {!isAuthenticated && !unavailable && (
+                    <p className="text-center text-xs text-slate-500 dark:text-slate-400">
+                      You will return right back to this event with {tickets} ticket
+                      {tickets > 1 ? 's' : ''} selected after signing in.
+                    </p>
+                  )}
+
+                  <div className="flex items-center justify-center gap-2 pt-1 text-xs text-slate-500 dark:text-slate-400">
+                    <ShieldCheck className="h-4 w-4 text-primary-600" />
+                    <span>Instant seat reservation with real-time availability lock</span>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

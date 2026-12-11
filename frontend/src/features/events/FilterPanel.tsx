@@ -1,9 +1,10 @@
 import { RotateCcw, Search } from 'lucide-react';
-import type { EventCategory, EventSortOption } from '../../types/api';
+import type { CategoryItem, EventCategory, EventSortOption } from '../../types/api';
 
 export interface FilterState {
   q: string;
   category: EventCategory | '';
+  city: string;
   dateFrom: string;
   dateTo: string;
   minPrice: string;
@@ -14,30 +15,47 @@ export interface FilterState {
 interface FilterPanelProps {
   searchText: string;
   filters: FilterState;
+  categories?: CategoryItem[];
+  cities?: string[];
   onSearchTextChange: (value: string) => void;
   onFilterChange: (patch: Partial<FilterState>) => void;
   onClear: () => void;
   hasFilters: boolean;
 }
 
+const DEFAULT_CAT_OPTIONS = [
+  { slug: 'concert', name: 'Concerts' },
+  { slug: 'sports', name: 'Sports' },
+  { slug: 'theatre', name: 'Theatre' },
+  { slug: 'conference', name: 'Conferences' },
+  { slug: 'movies', name: 'Movies & Shows' },
+  { slug: 'arts', name: 'Arts & Culture' },
+  { slug: 'others', name: 'Others' },
+];
+
 export function FilterPanel({
   searchText,
   filters,
+  categories,
+  cities = [],
   onSearchTextChange,
   onFilterChange,
   onClear,
   hasFilters,
 }: FilterPanelProps) {
   const inputClass =
-    'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white';
+    'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white';
+
+  const catOptions =
+    categories && categories.length > 0 ? categories : DEFAULT_CAT_OPTIONS;
 
   return (
     <section
       aria-label="Event search and filters"
-      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5"
+      className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5"
     >
       <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-        <div className="md:col-span-5">
+        <div className="md:col-span-4">
           <label htmlFor="event-search-input" className="sr-only">
             Search events or venues
           </label>
@@ -48,13 +66,13 @@ export function FilterPanel({
               type="search"
               value={searchText}
               onChange={(e) => onSearchTextChange(e.target.value)}
-              placeholder="Search events or venues..."
+              placeholder="Search events, artists, or venues..."
               className={`${inputClass} pl-9`}
             />
           </div>
         </div>
 
-        <div className="md:col-span-3">
+        <div className="md:col-span-2">
           <label htmlFor="filter-category" className="sr-only">
             Category
           </label>
@@ -68,10 +86,31 @@ export function FilterPanel({
             className={inputClass}
           >
             <option value="">All categories</option>
-            <option value="concert">Concert</option>
-            <option value="conference">Conference</option>
-            <option value="sports">Sports</option>
-            <option value="theatre">Theatre</option>
+            {catOptions.map((c) => (
+              <option key={c.slug} value={c.slug}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="md:col-span-2">
+          <label htmlFor="filter-city" className="sr-only">
+            City
+          </label>
+          <select
+            id="filter-city"
+            aria-label="City"
+            value={filters.city}
+            onChange={(e) => onFilterChange({ city: e.target.value })}
+            className={inputClass}
+          >
+            <option value="">All cities</option>
+            {cities.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -98,7 +137,7 @@ export function FilterPanel({
             type="button"
             onClick={onClear}
             disabled={!hasFilters && !searchText && filters.sort === 'date'}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Clear filters

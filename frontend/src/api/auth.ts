@@ -21,3 +21,8 @@ export async function loginUser(payload: LoginPayload): Promise<AuthSession> {
   const res = await apiClient.post<AuthSession>('/auth/login', payload);
   return res.data;
 }
+
+export async function fetchMe(): Promise<{ user: UserProfile }> {
+  const res = await apiClient.get<{ user: UserProfile }>('/auth/me');
+  return res.data;
+}

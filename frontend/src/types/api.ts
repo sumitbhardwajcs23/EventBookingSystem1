@@ -1,6 +1,6 @@
 export type UserRole = 'USER' | 'ADMIN';
 
-export type EventCategory = 'concert' | 'conference' | 'sports' | 'theatre';
+export type EventCategory = string;
 
 export type EventSortOption = 'date' | '-date' | 'price' | '-price';
 
@@ -19,12 +19,24 @@ export interface AuthSession {
   user: UserProfile;
 }
 
+export interface CategoryItem {
+  slug: string;
+  name: string;
+  isActive: boolean;
+  sortOrder: number;
+}
+
 export interface EventItem {
   id: string;
   eventCode: string;
   name: string;
+  description: string;
   venue: string;
+  address: string;
+  city: string;
   category: EventCategory;
+  imageUrl: string | null;
+  isFeatured: boolean;
   eventDate: string;
   ticketPrice: number;
   totalSeats: number;
@@ -47,6 +59,41 @@ export interface BookingItem {
   status: BookingStatus;
   cancelledAt: string | null;
   canCancel: boolean;
+}
+
+export interface AdminBookingItem {
+  id: string;
+  eventId: string;
+  userId: string;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+  };
+  event: {
+    id: string;
+    eventCode: string;
+    name: string;
+    venue: string;
+    city: string;
+    eventDate: string;
+  };
+  tickets: number;
+  unitPrice: number;
+  totalPrice: number;
+  status: BookingStatus;
+  bookedAt: string;
+  cancelledAt: string | null;
+}
+
+export interface AdminStats {
+  totalEvents: number;
+  upcomingEvents: number;
+  totalBookings: number;
+  confirmedBookings: number;
+  totalTicketsSold: number;
+  totalRevenue: number;
+  categoryBreakdown: Array<{ category: string; eventCount: number }>;
 }
 
 export interface PaginatedResponse<T> {

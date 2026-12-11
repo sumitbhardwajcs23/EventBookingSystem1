@@ -1,152 +1,237 @@
-import { LogOut, Menu, Moon, Sun, Ticket, X } from 'lucide-react';
-import { useState } from 'react';
+import { ChevronDown, LogOut, Menu, Moon, ShieldCheck, Sun, Ticket, User, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { StagePassLogo } from './StagePassLogo';
 
 export function NavBar() {
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
+        setProfileOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, []);
 
   const handleLogout = () => {
     logout();
     setMenuOpen(false);
-    navigate('/login');
+    setProfileOpen(false);
+    navigate('/');
   };
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+    `px-2 py-1.5 text-sm font-medium transition-colors ${
       isActive
-        ? 'bg-primary-50 text-primary-700 dark:bg-primary-950/60 dark:text-primary-300'
-        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
+        ? 'text-primary-600 underline decoration-2 underline-offset-8 dark:text-primary-400'
+        : 'text-slate-600 hover:text-primary-900 dark:text-slate-300 dark:hover:text-white'
     }`;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+    <header className="sticky top-0 z-40 border-b border-slate-100 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
       <nav
         aria-label="Primary navigation"
         className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8"
       >
-        <div className="flex items-center gap-6">
-          <Link
-            to="/"
-            className="flex items-center gap-2 text-lg font-bold tracking-tight text-primary-900 dark:text-white"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-600 text-white">
-              <Ticket className="h-4 w-4" />
-            </span>
-            <span>StagePass</span>
-          </Link>
+        <Link to="/" className="shrink-0">
+          <StagePassLogo />
+        </Link>
 
-          {isAuthenticated && (
-            <div className="hidden items-center gap-1 md:flex">
-              <NavLink to="/" end className={navLinkClass}>
-                Events
-              </NavLink>
-              <NavLink to="/my-bookings" className={navLinkClass}>
-                My Bookings
-              </NavLink>
-              {isAdmin && (
-                <NavLink to="/admin/events" className={navLinkClass}>
-                  Admin
-                </NavLink>
-              )}
-            </div>
+        <div className="hidden items-center gap-6 md:flex">
+          <NavLink to="/" end className={navLinkClass}>
+            Home
+          </NavLink>
+          <NavLink to="/events" className={navLinkClass}>
+            Events
+          </NavLink>
+          <NavLink to="/my-bookings" className={navLinkClass}>
+            My Bookings
+          </NavLink>
+          <NavLink to="/about" className={navLinkClass}>
+            About
+          </NavLink>
+          {isAdmin && (
+            <NavLink to="/admin" className={navLinkClass}>
+              Admin
+            </NavLink>
           )}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={toggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
           >
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
 
-          {isAuthenticated && user ? (
-            <>
-              <div className="hidden items-center gap-3 md:flex">
-                <span className="text-sm text-slate-600 dark:text-slate-300">
-                  <span className="font-medium text-slate-900 dark:text-white">{user.name}</span>
-                  {isAdmin && (
-                    <span className="ml-2 rounded bg-accent-100 px-1.5 py-0.5 text-xs font-semibold text-accent-700 dark:bg-amber-900/40 dark:text-amber-300">
-                      ADMIN
-                    </span>
-                  )}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                >
-                  <LogOut className="h-4 w-4" />
-                  Sign out
-                </button>
-              </div>
+          <span className="hidden h-5 w-px bg-slate-200 dark:bg-slate-700 md:inline-block" />
 
+          {isAuthenticated && user ? (
+            <div ref={profileRef} className="relative hidden md:block">
               <button
                 type="button"
-                onClick={() => setMenuOpen((prev) => !prev)}
-                aria-label="Toggle navigation menu"
-                aria-expanded={menuOpen}
-                className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 md:hidden"
+                onClick={() => setProfileOpen((p) => !p)}
+                aria-expanded={profileOpen}
+                aria-haspopup="menu"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               >
-                {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+                <User className="h-4 w-4 text-primary-600 dark:text-primary-400" />
+                <span>{user.name}</span>
+                {isAdmin && (
+                  <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-primary-700 dark:bg-blue-950 dark:text-blue-300">
+                    ADMIN
+                  </span>
+                )}
+                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
               </button>
-            </>
+
+              {profileOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-52 rounded-xl border border-slate-200 bg-white py-1.5 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+                >
+                  <Link
+                    to="/profile"
+                    role="menuitem"
+                    onClick={() => setProfileOpen(false)}
+                    className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <User className="h-4 w-4 text-slate-400" />
+                    Profile
+                  </Link>
+                  <Link
+                    to="/my-bookings"
+                    role="menuitem"
+                    onClick={() => setProfileOpen(false)}
+                    className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <Ticket className="h-4 w-4 text-slate-400" />
+                    My Bookings
+                  </Link>
+                  {isAdmin && (
+                    <Link
+                      to="/admin"
+                      role="menuitem"
+                      onClick={() => setProfileOpen(false)}
+                      className="flex items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                    >
+                      <ShieldCheck className="h-4 w-4 text-primary-600" />
+                      Admin Dashboard
+                    </Link>
+                  )}
+                  <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={handleLogout}
+                    className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Logout
+                  </button>
+                </div>
+              )}
+            </div>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="hidden items-center gap-2 md:flex">
               <Link
                 to="/login"
-                className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="rounded-lg border border-slate-200 px-3.5 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
               >
-                Sign in
+                Login
               </Link>
               <Link
                 to="/register"
-                className="rounded-lg bg-primary-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-700"
+                className="rounded-lg bg-primary-600 px-4 py-1.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700"
               >
-                Register
+                Sign Up
               </Link>
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            aria-label="Toggle navigation menu"
+            aria-expanded={menuOpen}
+            className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 md:hidden"
+          >
+            {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
         </div>
       </nav>
 
-      {isAuthenticated && menuOpen && (
-        <div className="border-t border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 md:hidden">
-          <div className="flex flex-col gap-1">
+      {menuOpen && (
+        <div className="border-t border-slate-100 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 md:hidden">
+          <div className="flex flex-col gap-1.5">
             <NavLink to="/" end onClick={() => setMenuOpen(false)} className={navLinkClass}>
+              Home
+            </NavLink>
+            <NavLink to="/events" onClick={() => setMenuOpen(false)} className={navLinkClass}>
               Events
             </NavLink>
             <NavLink to="/my-bookings" onClick={() => setMenuOpen(false)} className={navLinkClass}>
               My Bookings
             </NavLink>
+            <NavLink to="/about" onClick={() => setMenuOpen(false)} className={navLinkClass}>
+              About
+            </NavLink>
             {isAdmin && (
-              <NavLink
-                to="/admin/events"
-                onClick={() => setMenuOpen(false)}
-                className={navLinkClass}
-              >
-                Admin
+              <NavLink to="/admin" onClick={() => setMenuOpen(false)} className={navLinkClass}>
+                Admin Dashboard
               </NavLink>
             )}
-            <div className="mt-2 flex items-center justify-between border-t border-slate-200 pt-2 dark:border-slate-800">
-              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
-                {user?.name}
-              </span>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
-              >
-                <LogOut className="h-4 w-4" />
-                Sign out
-              </button>
+
+            <div className="mt-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+              {isAuthenticated && user ? (
+                <div className="flex items-center justify-between">
+                  <Link
+                    to="/profile"
+                    onClick={() => setMenuOpen(false)}
+                    className="text-sm font-semibold text-slate-900 dark:text-white"
+                  >
+                    {user.name}
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-400"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Logout
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <Link
+                    to="/login"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-center text-sm font-medium text-slate-700 dark:border-slate-700 dark:text-slate-200"
+                  >
+                    Login
+                  </Link>
+                  <Link
+                    to="/register"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex-1 rounded-lg bg-primary-600 px-3 py-2 text-center text-sm font-semibold text-white"
+                  >
+                    Sign Up
+                  </Link>
+                </div>
+              )}
             </div>
           </div>
         </div>

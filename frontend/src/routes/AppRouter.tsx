@@ -1,10 +1,18 @@
 import { Route, Routes } from 'react-router-dom';
-import { Layout } from '../components/Layout';
+import { AdminLayout } from '../layouts/AdminLayout';
+import { AuthLayout } from '../layouts/AuthLayout';
+import { MainLayout } from '../layouts/MainLayout';
+import { AboutPage } from '../pages/AboutPage';
 import { AdminEventsPage } from '../pages/AdminEventsPage';
+import { CreateEventPage } from '../pages/CreateEventPage';
+import { EditEventPage } from '../pages/EditEventPage';
+import { EventDetailsPage } from '../pages/EventDetailsPage';
+import { EventsPage } from '../pages/EventsPage';
 import { HomePage } from '../pages/HomePage';
 import { LoginPage } from '../pages/LoginPage';
 import { MyBookingsPage } from '../pages/MyBookingsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
+import { ProfilePage } from '../pages/ProfilePage';
 import { RegisterPage } from '../pages/RegisterPage';
 import { AdminRoute } from './AdminRoute';
 import { ProtectedRoute } from './ProtectedRoute';
@@ -12,20 +20,33 @@ import { ProtectedRoute } from './ProtectedRoute';
 export function AppRouter() {
   return (
     <Routes>
-      <Route element={<Layout />}>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
+      <Route element={<MainLayout />}>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/events" element={<EventsPage />} />
+        <Route path="/events/:id" element={<EventDetailsPage />} />
+        <Route path="/about" element={<AboutPage />} />
 
         <Route element={<ProtectedRoute />}>
-          <Route path="/" element={<HomePage />} />
           <Route path="/my-bookings" element={<MyBookingsPage />} />
-        </Route>
-
-        <Route element={<AdminRoute />}>
-          <Route path="/admin/events" element={<AdminEventsPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />
+      </Route>
+
+      <Route element={<AuthLayout />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/signup" element={<RegisterPage />} />
+      </Route>
+
+      <Route element={<AdminRoute />}>
+        <Route element={<AdminLayout />}>
+          <Route path="/admin" element={<AdminEventsPage />} />
+          <Route path="/admin/events" element={<AdminEventsPage />} />
+          <Route path="/admin/events/new" element={<CreateEventPage />} />
+          <Route path="/admin/events/:id/edit" element={<EditEventPage />} />
+        </Route>
       </Route>
     </Routes>
   );
