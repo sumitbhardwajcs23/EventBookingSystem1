@@ -48,9 +48,12 @@ export function AdminEventsPage() {
   const [page, setPage] = useState(1);
 
   const eventsQuery = useQuery({
-    queryKey: ['events', 'admin', { page }],
+    queryKey: ['events', 'admin', { page, search, categoryFilter, cityFilter }],
     queryFn: () =>
       fetchEvents({
+        q: search.trim() || undefined,
+        category: categoryFilter || undefined,
+        city: cityFilter || undefined,
         page,
         limit: 50,
         sort: 'date',
@@ -157,7 +160,10 @@ export function AdminEventsPage() {
           <input
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder="Filter by name, code, or venue..."
             aria-label="Search events"
             className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-primary-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
@@ -167,7 +173,10 @@ export function AdminEventsPage() {
         <select
           aria-label="Filter by category"
           value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value)}
+          onChange={(e) => {
+            setCategoryFilter(e.target.value);
+            setPage(1);
+          }}
           className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-primary-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
         >
           <option value="">All categories</option>
@@ -181,7 +190,10 @@ export function AdminEventsPage() {
         <select
           aria-label="Filter by city"
           value={cityFilter}
-          onChange={(e) => setCityFilter(e.target.value)}
+          onChange={(e) => {
+            setCityFilter(e.target.value);
+            setPage(1);
+          }}
           className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-primary-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
         >
           <option value="">All cities</option>
