@@ -17,7 +17,8 @@ import {
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { fetchAdminBookings, fetchAdminStats } from '../api/admin';
+import { fetchAdminBookings } from '../api/admin';
+import { fetchEvents } from '../api/events';
 import { useAuth } from '../context/AuthContext';
 import { formatCurrency, formatEventDate } from '../utils/format';
 
@@ -46,9 +47,9 @@ export function AdminLayout() {
     staleTime: 30_000,
   });
 
-  const statsQuery = useQuery({
-    queryKey: ['admin-stats', '30d'],
-    queryFn: () => fetchAdminStats('30d'),
+  const eventsAlertQuery = useQuery({
+    queryKey: ['events', 'admin-header-alerts'],
+    queryFn: () => fetchEvents({ page: 1, limit: 20, sort: 'date', includeUnpublished: true }),
     staleTime: 30_000,
   });
 
@@ -82,7 +83,7 @@ export function AdminLayout() {
     navigate('/login');
   };
 
-  const lowSeatEvents = (statsQuery.data?.topEvents ?? []).filter(
+  const lowSeatEvents = (eventsAlertQuery.data?.data ?? []).filter(
     (ev) => ev.seatsAvailable > 0 && ev.seatsAvailable <= 10,
   );
   const recentBookings = recentBookingsQuery.data?.data ?? [];

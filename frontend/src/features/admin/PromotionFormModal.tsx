@@ -20,7 +20,7 @@ const promoSchema = z.object({
   description: z.string().trim().min(2, 'Description is required').max(500),
   badgeText: z.string().trim().min(2, 'Badge text is required').max(60),
   discountLabel: z.string().trim().min(2, 'Discount label is required').max(80),
-  discountType: z.enum(['PERCENT', 'FLAT', 'PERK']),
+  discountType: z.enum(['percentage', 'fixed']),
   discountValue: z.coerce.number().int().min(0, 'Discount value must be 0 or more'),
   minTickets: z.coerce.number().int().min(1, 'Minimum tickets must be at least 1'),
   startsAtLocal: z.string().optional(),
@@ -63,7 +63,7 @@ export function PromotionFormModal({ open, promotion, onClose }: PromotionFormMo
       description: '',
       badgeText: '',
       discountLabel: '',
-      discountType: 'PERCENT',
+      discountType: 'percentage',
       discountValue: 10,
       minTickets: 1,
       startsAtLocal: '',
@@ -82,7 +82,7 @@ export function PromotionFormModal({ open, promotion, onClose }: PromotionFormMo
         description: promotion.description,
         badgeText: promotion.badgeText,
         discountLabel: promotion.discountLabel,
-        discountType: promotion.discountType,
+        discountType: promotion.discountType === 'fixed' ? 'fixed' : 'percentage',
         discountValue: promotion.discountValue,
         minTickets: promotion.minTickets,
         startsAtLocal: toDateInput(promotion.startsAt),
@@ -96,7 +96,7 @@ export function PromotionFormModal({ open, promotion, onClose }: PromotionFormMo
         description: '',
         badgeText: '',
         discountLabel: '',
-        discountType: 'PERCENT',
+        discountType: 'percentage',
         discountValue: 10,
         minTickets: 1,
         startsAtLocal: '',
@@ -261,9 +261,8 @@ export function PromotionFormModal({ open, promotion, onClose }: PromotionFormMo
                 {...register('discountType')}
                 className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-primary-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               >
-                <option value="PERCENT">Percent (%)</option>
-                <option value="FLAT">Flat (INR)</option>
-                <option value="PERK">Perk</option>
+                <option value="percentage">Percent (%)</option>
+                <option value="fixed">Fixed (INR)</option>
               </select>
             </div>
             <div>

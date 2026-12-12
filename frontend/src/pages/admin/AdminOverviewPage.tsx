@@ -19,7 +19,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchAdminBookings, fetchAdminStats } from '../../api/admin';
 import { getApiErrorMessage } from '../../api/client';
-import { createCategoryApi, fetchCategories, updateCategoryApi } from '../../api/events';
+import { createCategoryApi, fetchCategories, fetchEvents, updateCategoryApi } from '../../api/events';
 import { EmptyState } from '../../components/EmptyState';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -55,6 +55,11 @@ export function AdminOverviewPage() {
   const recentBookingsQuery = useQuery({
     queryKey: ['admin-overview-bookings'],
     queryFn: () => fetchAdminBookings({ page: 1, limit: 8 }),
+  });
+
+  const previewEventsQuery = useQuery({
+    queryKey: ['events', 'admin-overview-preview'],
+    queryFn: () => fetchEvents({ page: 1, limit: 3, sort: 'date', includeUnpublished: true }),
   });
 
   const categoriesQuery = useQuery({
@@ -467,12 +472,9 @@ export function AdminOverviewPage() {
               </div>
 
               <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1">
-                {(stats?.topEvents ?? []).slice(0, 3).map((ev) => {
-                  const banner = getEventBannerUrl({
-                    name: ev.name,
-                    category: ev.category,
-                    imageUrl: ev.imageUrl,
-                  });
+                {(previewEventsQuery.data?.data ?? []).slice(0, 3).map((ev) => {
+                  const banner = getEventBannerUrl(ev);
+                  const isPublished = ev.isPublished ?? true;
                   return (
                     <Link
                       key={ev.id}
@@ -491,14 +493,29 @@ export function AdminOverviewPage() {
                         <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                           {formatEventDate(ev.eventDate)}
                         </p>
-                        <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                          {ev.seatsAvailable} seats left
+                        <p
+                          className={`mt-1 inline-flex items-center gap-1 text-[11px] font-semibold ${
+                            isPublished
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              isPublished ? 'bg-emerald-500' : 'bg-slate-400'
+                            }`}
+                          />
+                          {isPublished ? 'Published' : 'Draft'} • {ev.seatsAvailable} seats left
                         </p>
                       </div>
                     </Link>
                   );
                 })}
+                {(previewEventsQuery.data?.data ?? []).length === 0 && (
+                  <p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                    No upcoming events created yet.
+                  </p>
+                )}
               </div>
             </section>
           </div>
@@ -525,7 +542,7 @@ export function AdminOverviewPage() {
                         {getCategoryMeta(row.category).label}
                       </span>
                       <span className="text-slate-500 dark:text-slate-400">
-                        {row.seatsAvailable.toLocaleString('en-IN')} seats • {row.salesRate}% sold
+                        {(row.availableSeats ?? 0).toLocaleString('en-IN')} seats • {row.salesRate ?? 0}% sold
                       </span>
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">

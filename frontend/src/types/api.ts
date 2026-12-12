@@ -71,7 +71,7 @@ export interface AdminPromotionItem {
   description: string;
   badgeText: string;
   discountLabel: string;
-  discountType: 'PERCENT' | 'FLAT' | 'PERK';
+  discountType: 'percentage' | 'fixed';
   discountValue: number;
   minTickets: number;
   startsAt: string | null;
@@ -88,7 +88,7 @@ export interface AdminUserItem {
   role: UserRole;
   isActive: boolean;
   createdAt: string;
-  bookingCount: number;
+  bookingsCount: number;
 }
 
 export interface NewsletterSubscribeResponse {
@@ -159,24 +159,21 @@ export interface AdminStats {
   revenueSeries: Array<{ date: string; label: string; revenue: number; bookings: number }>;
   topEvents: Array<{
     id: string;
-    eventCode: string;
     name: string;
     category: string;
     eventDate: string;
     city: string;
+    venue: string;
     imageUrl: string | null;
-    ticketPrice: number;
-    totalSeats: number;
-    seatsAvailable: number;
     ticketsSold: number;
     revenue: number;
     bookingsCount: number;
   }>;
   inventorySummary: Array<{
     category: string;
-    eventCount: number;
     totalSeats: number;
-    seatsAvailable: number;
+    availableSeats: number;
+    soldSeats: number;
     avgPrice: number;
     salesRate: number;
   }>;

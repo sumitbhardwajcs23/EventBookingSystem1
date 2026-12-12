@@ -18,15 +18,14 @@ export function AdminReportsPage() {
   const handleExportCsv = () => {
     if (!statsQuery.data) return;
     const rows = [
-      ['Event Code', 'Event Name', 'Category', 'City', 'Tickets Sold', 'Available Seats', 'Confirmed Revenue (INR)'],
+      ['Event Name', 'Category', 'City', 'Confirmed Bookings', 'Tickets Sold', 'Confirmed Revenue (INR)'],
       ...statsQuery.data.topEvents.map((ev) => [
-        ev.eventCode,
         ev.name,
         ev.category,
         ev.city,
-        String(ev.ticketsSold),
-        String(ev.seatsAvailable),
-        String(ev.revenue),
+        String(ev.bookingsCount ?? 0),
+        String(ev.ticketsSold ?? 0),
+        String(ev.revenue ?? 0),
       ]),
     ];
     const csv = rows
@@ -112,17 +111,17 @@ export function AdminReportsPage() {
                             {ev.name}
                           </p>
                           <p className="text-[11px] text-slate-500">
-                            {ev.eventCode} • {ev.city}
+                            {getCategoryMeta(ev.category).label} • {ev.city}
                           </p>
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-slate-600 dark:text-slate-300">
                           {formatEventDate(ev.eventDate)}
                         </td>
                         <td className="px-3 py-2.5 font-medium">
-                          {ev.ticketsSold} / {ev.totalSeats}
+                          {ev.ticketsSold ?? 0} ({ev.bookingsCount ?? 0} bookings)
                         </td>
                         <td className="px-3 py-2.5 text-right font-bold text-primary-900 dark:text-white">
-                          {formatCurrency(ev.revenue)}
+                          {formatCurrency(ev.revenue ?? 0)}
                         </td>
                       </tr>
                     ))}
@@ -140,7 +139,7 @@ export function AdminReportsPage() {
                   <thead className="text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
                     <tr>
                       <th className="py-2 pr-3">Category</th>
-                      <th className="px-3 py-2">Events</th>
+                      <th className="px-3 py-2">Total Seats</th>
                       <th className="px-3 py-2">Avg Price</th>
                       <th className="px-3 py-2">Available</th>
                       <th className="py-2 pl-3 text-right">Sell-through</th>
@@ -152,11 +151,11 @@ export function AdminReportsPage() {
                         <td className="py-2.5 pr-3 font-semibold text-primary-900 dark:text-white">
                           {getCategoryMeta(cat.category).label}
                         </td>
-                        <td className="px-3 py-2.5">{cat.eventCount}</td>
-                        <td className="px-3 py-2.5">{formatCurrency(cat.avgPrice)}</td>
-                        <td className="px-3 py-2.5">{cat.seatsAvailable.toLocaleString('en-IN')}</td>
+                        <td className="px-3 py-2.5">{(cat.totalSeats ?? 0).toLocaleString('en-IN')}</td>
+                        <td className="px-3 py-2.5">{formatCurrency(cat.avgPrice ?? 0)}</td>
+                        <td className="px-3 py-2.5">{(cat.availableSeats ?? 0).toLocaleString('en-IN')}</td>
                         <td className="py-2.5 pl-3 text-right font-bold text-indigo-600 dark:text-indigo-400">
-                          {cat.salesRate}%
+                          {cat.salesRate ?? 0}%
                         </td>
                       </tr>
                     ))}

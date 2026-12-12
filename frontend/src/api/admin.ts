@@ -82,7 +82,7 @@ export interface AdminPromotionPayload {
   description: string;
   badgeText: string;
   discountLabel: string;
-  discountType?: 'PERCENT' | 'FLAT' | 'PERK';
+  discountType?: 'percentage' | 'fixed';
   discountValue?: number;
   minTickets?: number;
   startsAt?: string | null;

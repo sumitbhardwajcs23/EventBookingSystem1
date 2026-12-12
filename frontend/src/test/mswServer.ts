@@ -45,7 +45,7 @@ const defaultPromotions = (): AdminPromotionItem[] => [
     description: 'Demo promotion showcasing early-access tier allocation.',
     badgeText: 'EARLY BIRD',
     discountLabel: 'Demo Offer · Limited Allocation',
-    discountType: 'PERCENT',
+    discountType: 'percentage',
     discountValue: 15,
     minTickets: 1,
     startsAt: null,
@@ -61,7 +61,7 @@ const defaultPromotions = (): AdminPromotionItem[] => [
     description: 'Reserve 4 or more consecutive seats together.',
     badgeText: 'GROUP BOOKING',
     discountLabel: 'Demo Offer · 4+ Tickets',
-    discountType: 'PERCENT',
+    discountType: 'percentage',
     discountValue: 10,
     minTickets: 4,
     startsAt: null,
@@ -80,7 +80,7 @@ const defaultUsers = (): AdminUserItem[] => [
     role: 'ADMIN',
     isActive: true,
     createdAt: new Date(Date.now() - 30 * 86400_000).toISOString(),
-    bookingCount: 0,
+    bookingsCount: 0,
   },
   {
     id: mockRegularUser.id,
@@ -89,7 +89,7 @@ const defaultUsers = (): AdminUserItem[] => [
     role: 'USER',
     isActive: true,
     createdAt: new Date(Date.now() - 10 * 86400_000).toISOString(),
-    bookingCount: 1,
+    bookingsCount: 1,
   },
   {
     id: '33333333-3333-4333-8333-333333333333',
@@ -98,7 +98,7 @@ const defaultUsers = (): AdminUserItem[] => [
     role: 'USER',
     isActive: true,
     createdAt: new Date(Date.now() - 5 * 86400_000).toISOString(),
-    bookingCount: 2,
+    bookingsCount: 2,
   },
 ];
 
@@ -605,9 +605,9 @@ export const handlers = [
 
     const inventorySummary = Array.from(catMap.entries()).map(([category, agg]) => ({
       category,
-      eventCount: agg.eventCount,
       totalSeats: agg.totalSeats,
-      seatsAvailable: agg.seatsAvailable,
+      availableSeats: agg.seatsAvailable,
+      soldSeats: Math.max(0, agg.totalSeats - agg.seatsAvailable),
       avgPrice: Math.round(agg.priceSum / agg.eventCount),
       salesRate:
         agg.totalSeats > 0
@@ -628,22 +628,19 @@ export const handlers = [
       range,
       periodRevenue: totalRevenue,
       previousRevenue: 0,
-      categoryBreakdown: inventorySummary.map((item) => ({
-        category: item.category,
-        eventCount: item.eventCount,
+      categoryBreakdown: Array.from(catMap.entries()).map(([category, agg]) => ({
+        category,
+        eventCount: agg.eventCount,
       })),
       revenueSeries,
       topEvents: mockDb.events.slice(0, 4).map((ev) => ({
         id: ev.id,
-        eventCode: ev.eventCode,
         name: ev.name,
         category: ev.category,
         eventDate: ev.eventDate,
+        venue: ev.venue,
         city: ev.city,
         imageUrl: ev.imageUrl,
-        ticketPrice: ev.ticketPrice,
-        totalSeats: ev.totalSeats,
-        seatsAvailable: ev.seatsAvailable,
         ticketsSold: ev.seatsSold ?? ev.totalSeats - ev.seatsAvailable,
         revenue: (ev.seatsSold ?? ev.totalSeats - ev.seatsAvailable) * ev.ticketPrice,
         bookingsCount: confirmed.filter((b) => b.eventId === ev.id).length,
@@ -777,7 +774,7 @@ export const handlers = [
       description: body.description,
       badgeText: body.badgeText,
       discountLabel: body.discountLabel,
-      discountType: body.discountType ?? 'PERCENT',
+      discountType: body.discountType ?? 'percentage',
       discountValue: body.discountValue ?? 0,
       minTickets: body.minTickets ?? 1,
       startsAt: body.startsAt ?? null,

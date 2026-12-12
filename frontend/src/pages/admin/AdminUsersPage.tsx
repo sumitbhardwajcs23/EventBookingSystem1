@@ -141,7 +141,7 @@ export function AdminUsersPage() {
                       <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
                         {formatEventDate(u.createdAt)}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-medium">{u.bookingCount}</td>
+                      <td className="whitespace-nowrap px-4 py-3 font-medium">{u.bookingsCount}</td>
                       <td className="whitespace-nowrap px-4 py-3">
                         <select
                           aria-label={`Role for ${u.name}`}
