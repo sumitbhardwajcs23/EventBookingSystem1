@@ -284,14 +284,3 @@ Commits follow Conventional Commits (`chore:`, `test:`, `feat:`, `refactor:`, `d
   - **Docker build context & `tsconfig.build.json`**: Added `.dockerignore` files and copied `tsconfig.build.json` plus `prisma` CLI into `backend/Dockerfile`.
 - **Verification Performed**: Backend unit, integration, and real PostgreSQL concurrency tests (`14/14` suites, `87/87` tests), frontend Vitest/RTL/MSW tests (`7/7` files, `36/36` tests), TypeScript checks, ESLint checks, production builds, and live Docker Compose stack (`postgres`, `backend`, `frontend`) health/API smoke checks were executed and observed directly.
 
----
-
-## Submission Instructions
-
-1. Export the raw, unedited AI session transcript into `prompts/` (see [prompts/README.md](prompts/README.md)).
-2. Verify a clean working tree (`git status`) and create/verify a Git bundle if submitting offline:
-
-```bash
-git bundle create <your-full-name>.bundle --all
-git bundle verify <your-full-name>.bundle
-```
