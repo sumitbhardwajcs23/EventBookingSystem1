@@ -430,7 +430,11 @@ export function HomePage() {
                 onChange={(e) => setNearCity(e.target.value)}
                 className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-primary-900 focus:border-primary-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               >
-                {cities.length === 0 && <option value="">Loading cities...</option>}
+                {cities.length === 0 && (
+                  <option value="">
+                    {citiesQuery.isLoading ? 'Loading cities...' : 'No cities available yet'}
+                  </option>
+                )}
                 {cities.map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -481,7 +485,7 @@ export function HomePage() {
               Exclusive StagePass Experiences
             </h2>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              Verified booking tiers and demo offers configured in our platform catalog.
+              Promotional offers and ticket tiers configured in our platform catalog.
             </p>
           </div>
           <Link
@@ -492,40 +496,41 @@ export function HomePage() {
           </Link>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {(promotionsQuery.data ?? []).map((promo) => (
-            <div
-              key={promo.id}
-              className="flex flex-col justify-between rounded-2xl border border-blue-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-primary-700 dark:bg-blue-950/60 dark:text-blue-300">
-                    <Tag className="h-3 w-3" />
-                    {promo.badgeText}
-                  </span>
-                  {promo.isDemo && (
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                      Demo
+        {(promotionsQuery.data ?? []).length === 0 && !promotionsQuery.isLoading ? (
+          <div className="mt-4 rounded-2xl border border-dashed border-slate-200 bg-white px-6 py-8 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+            No active promotions available right now.
+          </div>
+        ) : (
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {(promotionsQuery.data ?? []).map((promo) => (
+              <div
+                key={promo.id}
+                className="flex flex-col justify-between rounded-2xl border border-blue-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-primary-700 dark:bg-blue-950/60 dark:text-blue-300">
+                      <Tag className="h-3 w-3" />
+                      {promo.badgeText}
                     </span>
-                  )}
+                  </div>
+                  <h3 className="mt-3 text-base font-bold text-primary-900 dark:text-white">
+                    {promo.title}
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                    {promo.description}
+                  </p>
                 </div>
-                <h3 className="mt-3 text-base font-bold text-primary-900 dark:text-white">
-                  {promo.title}
-                </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                  {promo.description}
-                </p>
+                <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
+                  <span className="font-mono font-bold text-primary-600 dark:text-primary-400">
+                    {promo.code}
+                  </span>
+                  <span className="text-slate-500 dark:text-slate-400">{promo.discountLabel}</span>
+                </div>
               </div>
-              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
-                <span className="font-mono font-bold text-primary-600 dark:text-primary-400">
-                  {promo.code}
-                </span>
-                <span className="text-slate-500 dark:text-slate-400">{promo.discountLabel}</span>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Section 13: Why Choose StagePass? */}

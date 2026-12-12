@@ -182,11 +182,6 @@ export function EventDetailsPage() {
                 <span className="rounded-full bg-white/20 px-2.5 py-0.5 font-mono text-xs backdrop-blur">
                   {event.eventCode}
                 </span>
-                {event.isDemo && (
-                  <span className="rounded-full bg-amber-500/90 px-2.5 py-0.5 text-xs font-semibold text-white">
-                    Demo Event
-                  </span>
-                )}
               </div>
               <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-4xl">
                 {event.name}

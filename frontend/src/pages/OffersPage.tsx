@@ -103,11 +103,6 @@ export function OffersPage() {
                       <Tag className="h-3 w-3" />
                       {promo.badgeText}
                     </span>
-                    {promo.isDemo && (
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                        Demo
-                      </span>
-                    )}
                   </div>
                   <h2 className="mt-3 text-base font-bold text-primary-900 dark:text-white">
                     {promo.title}
