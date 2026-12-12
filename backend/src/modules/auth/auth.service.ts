@@ -1,6 +1,11 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
-import { ConflictError, NotFoundError, UnauthorizedError } from '../../domain/errors';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  UnauthorizedError,
+} from '../../domain/errors';
 import type { UserRole } from '../../domain/types';
 import type { UserRecord, UserRepository } from './auth.repository';
 
@@ -91,6 +96,10 @@ export class AuthService {
       throw new UnauthorizedError('Invalid email or password.', 'INVALID_CREDENTIALS');
     }
 
+    if (user.isActive === false) {
+      throw new ForbiddenError('Your account has been deactivated.', 'ACCOUNT_DISABLED');
+    }
+
     const expiresInSeconds = parseExpiresInSeconds(this.jwtExpiresIn);
     const token = jwt.sign(
       { sub: user.id, role: user.role },
@@ -111,5 +120,22 @@ export class AuthService {
       throw new NotFoundError('User not found.', 'USER_NOT_FOUND');
     }
     return { user: toPublicUser(user) };
+  }
+
+  async changePassword(
+    userId: string,
+    input: { currentPassword: string; newPassword: string },
+  ): Promise<{ message: string }> {
+    const user = await this.userRepository.findById(userId);
+    if (!user) {
+      throw new NotFoundError('User not found.', 'USER_NOT_FOUND');
+    }
+    const valid = await bcrypt.compare(input.currentPassword, user.passwordHash);
+    if (!valid) {
+      throw new UnauthorizedError('Current password is incorrect.', 'INVALID_PASSWORD');
+    }
+    const newHash = await bcrypt.hash(input.newPassword, this.bcryptCost);
+    await this.userRepository.updatePassword?.(userId, newHash);
+    return { message: 'Password updated successfully.' };
   }
 }

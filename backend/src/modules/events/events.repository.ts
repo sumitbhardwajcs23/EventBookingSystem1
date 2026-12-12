@@ -14,6 +14,7 @@ export interface EventRecord {
   organizer: string;
   imageUrl: string | null;
   isFeatured: boolean;
+  isPublished?: boolean;
   isDemo: boolean;
   eventDate: Date;
   priceCents: number;
@@ -36,6 +37,7 @@ export interface CreateEventRepoInput {
   organizer: string;
   imageUrl: string | null;
   isFeatured: boolean;
+  isPublished?: boolean;
   isDemo: boolean;
   eventDate: Date;
   priceCents: number;
@@ -55,6 +57,7 @@ export interface UpdateEventRepoInput {
   organizer?: string;
   imageUrl?: string | null;
   isFeatured?: boolean;
+  isPublished?: boolean;
   isDemo?: boolean;
   eventDate?: Date;
   priceCents?: number;
@@ -77,6 +80,7 @@ export interface EventSearchQuery {
   minPriceCents?: number;
   maxPriceCents?: number;
   includePast: boolean;
+  includeUnpublished?: boolean;
   now: Date;
   page: number;
   limit: number;
@@ -184,6 +188,9 @@ export class PrismaEventRepository implements EventRepository {
   async search(query: EventSearchQuery): Promise<EventSearchResult> {
     const conditions: Prisma.EventWhereInput[] = [{ deletedAt: null }];
 
+    if (!query.includeUnpublished) {
+      conditions.push({ isPublished: true });
+    }
     if (!query.includePast) {
       conditions.push({ eventDate: { gt: query.now } });
     }
@@ -255,7 +262,7 @@ export class PrismaEventRepository implements EventRepository {
       const rows = await this.prisma.event.findMany({ where: { id: { in: pageIds } } });
       const byId = new Map(rows.map((r) => [r.id, r]));
       return {
-        items: pageIds.map((id) => byId.get(id)).filter((r): r is EventRecord => Boolean(r)),
+        items: pageIds.map((id) => byId.get(id)).filter((r): r is NonNullable<typeof r> => Boolean(r)),
         total: candidates.length,
       };
     }
@@ -284,6 +291,7 @@ export class PrismaEventRepository implements EventRepository {
     const rows = await this.prisma.event.findMany({
       where: {
         deletedAt: null,
+        isPublished: true,
         eventDate: { gt: now },
         city: { not: '' },
       },

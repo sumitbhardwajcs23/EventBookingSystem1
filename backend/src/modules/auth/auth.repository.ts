@@ -7,6 +7,7 @@ export interface UserRecord {
   email: string;
   passwordHash: string;
   role: UserRole;
+  isActive?: boolean;
   createdAt: Date;
 }
 
@@ -21,6 +22,7 @@ export interface UserRepository {
   findByEmail(email: string): Promise<UserRecord | null>;
   findById(id: string): Promise<UserRecord | null>;
   create(input: CreateUserInput): Promise<UserRecord>;
+  updatePassword?(id: string, passwordHash: string): Promise<void>;
 }
 
 export class PrismaUserRepository implements UserRepository {
@@ -46,6 +48,13 @@ export class PrismaUserRepository implements UserRepository {
         passwordHash: input.passwordHash,
         role: input.role,
       },
+    });
+  }
+
+  async updatePassword(id: string, passwordHash: string): Promise<void> {
+    await this.prisma.user.update({
+      where: { id },
+      data: { passwordHash },
     });
   }
 }

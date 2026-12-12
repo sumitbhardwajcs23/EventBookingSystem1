@@ -33,6 +33,7 @@ export interface PublicEvent {
   organizer: string;
   imageUrl: string | null;
   isFeatured: boolean;
+  isPublished: boolean;
   isDemo: boolean;
   eventDate: string;
   ticketPrice: number;
@@ -52,6 +53,7 @@ export interface CreateEventInput {
   category: EventCategory;
   imageUrl?: string | null;
   isFeatured?: boolean;
+  isPublished?: boolean;
   isDemo?: boolean;
   eventDate: Date;
   ticketPrice: number;
@@ -69,6 +71,7 @@ export interface UpdateEventInput {
   category?: EventCategory;
   imageUrl?: string | null;
   isFeatured?: boolean;
+  isPublished?: boolean;
   isDemo?: boolean;
   eventDate?: Date;
   ticketPrice?: number;
@@ -95,6 +98,7 @@ export interface SearchEventsInput extends ListEventsInput {
   minPrice?: number;
   maxPrice?: number;
   includePast?: boolean;
+  includeUnpublished?: boolean;
 }
 
 export function toPublicEvent(event: EventRecord): PublicEvent {
@@ -110,6 +114,7 @@ export function toPublicEvent(event: EventRecord): PublicEvent {
     organizer: event.organizer,
     imageUrl: event.imageUrl,
     isFeatured: event.isFeatured,
+    isPublished: event.isPublished ?? true,
     isDemo: event.isDemo,
     eventDate: event.eventDate.toISOString(),
     ticketPrice: Number((event.priceCents / 100).toFixed(2)),
@@ -196,6 +201,7 @@ export class EventService {
       organizer: input.organizer?.trim() || 'StagePass Live',
       imageUrl: input.imageUrl ?? null,
       isFeatured: Boolean(input.isFeatured),
+      isPublished: input.isPublished ?? true,
       isDemo: Boolean(input.isDemo),
       eventDate: input.eventDate,
       priceCents: toPriceCents(input.ticketPrice),
@@ -253,6 +259,7 @@ export class EventService {
     }
     if (input.imageUrl !== undefined) repoInput.imageUrl = input.imageUrl;
     if (input.isFeatured !== undefined) repoInput.isFeatured = input.isFeatured;
+    if (input.isPublished !== undefined) repoInput.isPublished = input.isPublished;
     if (input.isDemo !== undefined) repoInput.isDemo = input.isDemo;
     if (input.eventDate !== undefined) repoInput.eventDate = input.eventDate;
     if (input.ticketPrice !== undefined) repoInput.priceCents = toPriceCents(input.ticketPrice);
@@ -316,12 +323,13 @@ export class EventService {
     callerRole?: UserRole,
   ): Promise<PaginatedResult<PublicEvent>> {
     const includePast = Boolean(input.includePast);
-    if (includePast) {
+    const includeUnpublished = Boolean(input.includeUnpublished);
+    if (includePast || includeUnpublished) {
       if (!callerRole) {
         throw new UnauthorizedError('Authentication required.', 'UNAUTHENTICATED');
       }
       if (callerRole !== 'ADMIN') {
-        throw new ForbiddenError('Only admins can include past events.', 'FORBIDDEN');
+        throw new ForbiddenError('Only admins can include past or unpublished events.', 'FORBIDDEN');
       }
     }
 
@@ -354,6 +362,7 @@ export class EventService {
 
     const query: EventSearchQuery = {
       includePast,
+      ...(includeUnpublished ? { includeUnpublished: true } : {}),
       now: this.clock.now(),
       page,
       limit,

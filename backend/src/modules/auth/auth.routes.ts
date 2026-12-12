@@ -3,12 +3,18 @@ import rateLimit from 'express-rate-limit';
 import { authenticate } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import type { AuthController } from './auth.controller';
-import { loginBodySchema, registerBodySchema } from './auth.schema';
+import { changePasswordBodySchema, loginBodySchema, registerBodySchema } from './auth.schema';
 
 export function createAuthRouter(controller: AuthController, rateLimitMax: number): Router {
   const router = Router();
 
   router.get('/me', authenticate, controller.me);
+  router.patch(
+    '/password',
+    authenticate,
+    validate({ body: changePasswordBodySchema }),
+    controller.changePassword,
+  );
 
   const authLimiter = rateLimit({
     windowMs: 60 * 1000,

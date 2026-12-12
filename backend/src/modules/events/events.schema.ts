@@ -69,6 +69,13 @@ export const searchEventsQuerySchema = listEventsQuerySchema.extend({
       .transform((v) => v === 'true')
       .optional(),
   ),
+  includeUnpublished: z.preprocess(
+    emptyToUndefined,
+    z
+      .enum(['true', 'false'])
+      .transform((v) => v === 'true')
+      .optional(),
+  ),
 });
 
 export const createEventBodySchema = z.object({
@@ -102,6 +109,7 @@ export const createEventBodySchema = z.object({
     z.string().trim().max(500).nullable().optional(),
   ),
   isFeatured: z.boolean().optional(),
+  isPublished: z.boolean().optional(),
   isDemo: z.boolean().optional(),
   eventDate: z.coerce.date({ invalid_type_error: 'Invalid event date' }),
   ticketPrice: z

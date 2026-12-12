@@ -7,7 +7,11 @@ export interface PromotionRecord {
   description: string;
   badgeText: string;
   discountLabel: string;
+  discountType: string;
+  discountValue: number;
   minTickets: number;
+  startsAt: Date | null;
+  expiresAt: Date | null;
   isActive: boolean;
   isDemo: boolean;
   sortOrder: number;
@@ -15,15 +19,19 @@ export interface PromotionRecord {
 }
 
 export interface PromotionsRepository {
-  findActive(): Promise<PromotionRecord[]>;
+  findActive(now?: Date): Promise<PromotionRecord[]>;
 }
 
 export class PrismaPromotionsRepository implements PromotionsRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async findActive(): Promise<PromotionRecord[]> {
+  async findActive(now: Date = new Date()): Promise<PromotionRecord[]> {
     return this.prisma.promotion.findMany({
-      where: { isActive: true },
+      where: {
+        isActive: true,
+        OR: [{ startsAt: null }, { startsAt: { lte: now } }],
+        AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gte: now } }] }],
+      },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
     });
   }

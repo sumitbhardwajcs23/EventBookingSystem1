@@ -32,4 +32,14 @@ export class AuthController {
       next(err);
     }
   };
+
+  changePassword = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const body = req.body as { currentPassword: string; newPassword: string };
+      const result = await this.authService.changePassword(req.user!.userId, body);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  };
 }

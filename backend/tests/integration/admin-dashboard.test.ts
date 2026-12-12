@@ -85,6 +85,18 @@ describe('Admin Dashboard APIs (analytics, bookings search, users, promotions, s
       soldSeats: 3,
       salesRate: 3,
     });
+
+    const stats30d = await request(app)
+      .get('/api/admin/stats?range=30d')
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(stats30d.status).toBe(200);
+    expect(stats30d.body.range).toBe('30d');
+
+    const stats90d = await request(app)
+      .get('/api/admin/stats?range=90d')
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(stats90d.status).toBe(200);
+    expect(stats90d.body.range).toBe('90d');
   });
 
   it('filters admin bookings by q, eventId, status, and date range', async () => {
@@ -126,6 +138,10 @@ describe('Admin Dashboard APIs (analytics, bookings search, users, promotions, s
     expect(b1.status).toBe(201);
     expect(b2.status).toBe(201);
 
+    await request(app)
+      .post(`/api/bookings/${b2.body.id}/cancel`)
+      .set('Authorization', `Bearer ${admin.token}`);
+
     const byCustomer = await request(app)
       .get('/api/admin/bookings?q=asha')
       .set('Authorization', `Bearer ${admin.token}`);
@@ -133,12 +149,19 @@ describe('Admin Dashboard APIs (analytics, bookings search, users, promotions, s
     expect(byCustomer.body.total).toBe(1);
     expect(byCustomer.body.data[0].id).toBe(b1.body.id);
 
-    const byEvent = await request(app)
-      .get(`/api/admin/bookings?eventId=${e2.body.id}`)
+    const byBookingId = await request(app)
+      .get(`/api/admin/bookings?q=${b1.body.id}&status=confirmed`)
       .set('Authorization', `Bearer ${admin.token}`);
-    expect(byEvent.status).toBe(200);
-    expect(byEvent.body.total).toBe(1);
-    expect(byEvent.body.data[0].id).toBe(b2.body.id);
+    expect(byBookingId.status).toBe(200);
+    expect(byBookingId.body.total).toBe(1);
+
+    const today = new Date().toISOString().slice(0, 10);
+    const byEventAndDate = await request(app)
+      .get(`/api/admin/bookings?eventId=${e2.body.id}&status=cancelled&dateFrom=${today}&dateTo=${today}`)
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(byEventAndDate.status).toBe(200);
+    expect(byEventAndDate.body.total).toBe(1);
+    expect(byEventAndDate.body.data[0].id).toBe(b2.body.id);
   });
 
   it('lists users cleanly, updates role/isActive, blocks self-modification, and denies disabled login', async () => {
@@ -148,7 +171,7 @@ describe('Admin Dashboard APIs (analytics, bookings search, users, promotions, s
     expect(forbidden.status).toBe(403);
 
     const listRes = await request(app)
-      .get('/api/admin/users?q=asha&role=USER')
+      .get('/api/admin/users?q=asha&role=USER&isActive=true')
       .set('Authorization', `Bearer ${admin.token}`);
     expect(listRes.status).toBe(200);
     expect(listRes.body.total).toBe(1);
@@ -159,6 +182,13 @@ describe('Admin Dashboard APIs (analytics, bookings search, users, promotions, s
     });
     expect(listRes.body.data[0].passwordHash).toBeUndefined();
 
+    // Missing user returns 404
+    const missingUser = await request(app)
+      .patch('/api/admin/users/00000000-0000-4000-8000-000000000000')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ isActive: false });
+    expect(missingUser.status).toBe(404);
+
     // Block self deactivation
     const selfDisable = await request(app)
       .patch(`/api/admin/users/${admin.id}`)
@@ -166,13 +196,19 @@ describe('Admin Dashboard APIs (analytics, bookings search, users, promotions, s
       .send({ isActive: false });
     expect(selfDisable.status).toBe(409);
 
-    // Disable regular user
+    // Disable and update role on regular user
     const disableRes = await request(app)
       .patch(`/api/admin/users/${user.id}`)
       .set('Authorization', `Bearer ${admin.token}`)
-      .send({ isActive: false });
+      .send({ isActive: false, role: 'ADMIN' });
     expect(disableRes.status).toBe(200);
     expect(disableRes.body.isActive).toBe(false);
+    expect(disableRes.body.role).toBe('ADMIN');
+
+    const inactiveFilter = await request(app)
+      .get('/api/admin/users?isActive=false')
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(inactiveFilter.body.total).toBe(1);
 
     // Disabled user cannot log in
     const disabledLogin = await request(app)
@@ -195,10 +231,23 @@ describe('Admin Dashboard APIs (analytics, bookings search, users, promotions, s
         discountType: 'percentage',
         discountValue: 25,
         minTickets: 2,
+        startsAt: new Date(Date.now() - 86400_000).toISOString(),
+        expiresAt: futureIso(30),
         isActive: true,
       });
     expect(createRes.status).toBe(201);
     const promoId = createRes.body.id as string;
+
+    const dupCreate = await request(app)
+      .post('/api/admin/promotions')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({
+        code: 'EARLY25',
+        title: 'Duplicate Code',
+        badgeText: 'DUP',
+        discountLabel: '10% Off',
+      });
+    expect(dupCreate.status).toBe(409);
 
     const pubActive = await request(app).get('/api/promotions');
     expect(pubActive.status).toBe(200);
@@ -211,6 +260,12 @@ describe('Admin Dashboard APIs (analytics, bookings search, users, promotions, s
       .send({ isActive: false });
     expect(patchRes.status).toBe(200);
     expect(patchRes.body.isActive).toBe(false);
+
+    const missingPatch = await request(app)
+      .patch('/api/admin/promotions/00000000-0000-4000-8000-000000000000')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ isActive: true });
+    expect(missingPatch.status).toBe(404);
 
     const pubAfter = await request(app).get('/api/promotions');
     expect(pubAfter.body.data.some((p: { code: string }) => p.code === 'EARLY25')).toBe(false);
@@ -225,6 +280,11 @@ describe('Admin Dashboard APIs (analytics, bookings search, users, promotions, s
       .delete(`/api/admin/promotions/${promoId}`)
       .set('Authorization', `Bearer ${admin.token}`);
     expect(delRes.status).toBe(204);
+
+    const missingDel = await request(app)
+      .delete('/api/admin/promotions/00000000-0000-4000-8000-000000000000')
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(missingDel.status).toBe(404);
   });
 
   it('allows authenticated password change and supports event unpublish/publish visibility', async () => {

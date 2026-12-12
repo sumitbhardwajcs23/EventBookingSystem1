@@ -68,6 +68,7 @@ export class PrismaBookingRepository implements BookingRepository {
             updated_at = NOW()
         WHERE id = ${input.eventId}::uuid
           AND deleted_at IS NULL
+          AND is_published = true
           AND event_date > ${input.now}
           AND seats_available >= ${input.tickets}
         RETURNING price_cents
@@ -77,10 +78,10 @@ export class PrismaBookingRepository implements BookingRepository {
       if (!row) {
         const event = await tx.event.findUnique({
           where: { id: input.eventId },
-          select: { deletedAt: true, eventDate: true, seatsAvailable: true },
+          select: { deletedAt: true, isPublished: true, eventDate: true, seatsAvailable: true },
         });
 
-        if (!event || event.deletedAt !== null) {
+        if (!event || event.deletedAt !== null || !event.isPublished) {
           throw new NotFoundError('Event not found.', 'EVENT_NOT_FOUND');
         }
         if (event.eventDate.getTime() <= input.now.getTime()) {
