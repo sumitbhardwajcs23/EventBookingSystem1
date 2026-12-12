@@ -2,10 +2,11 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import type {
   AdminBookingItem,
+  AdminPromotionItem,
+  AdminUserItem,
   BookingItem,
   CategoryItem,
   EventItem,
-  PromotionItem,
   UserProfile,
 } from '../types/api';
 
@@ -36,7 +37,7 @@ const defaultCategories = (): CategoryItem[] => [
   { slug: 'arts', name: 'Arts & Culture', isActive: true, sortOrder: 8 },
 ];
 
-const defaultPromotions = (): PromotionItem[] => [
+const defaultPromotions = (): AdminPromotionItem[] => [
   {
     id: 'p1111111-1111-4111-8111-111111111111',
     code: 'EARLYBIRD15',
@@ -44,8 +45,14 @@ const defaultPromotions = (): PromotionItem[] => [
     description: 'Demo promotion showcasing early-access tier allocation.',
     badgeText: 'EARLY BIRD',
     discountLabel: 'Demo Offer · Limited Allocation',
+    discountType: 'PERCENT',
+    discountValue: 15,
     minTickets: 1,
+    startsAt: null,
+    expiresAt: null,
+    isActive: true,
     isDemo: true,
+    sortOrder: 1,
   },
   {
     id: 'p2222222-2222-4222-8222-222222222222',
@@ -54,8 +61,44 @@ const defaultPromotions = (): PromotionItem[] => [
     description: 'Reserve 4 or more consecutive seats together.',
     badgeText: 'GROUP BOOKING',
     discountLabel: 'Demo Offer · 4+ Tickets',
+    discountType: 'PERCENT',
+    discountValue: 10,
     minTickets: 4,
+    startsAt: null,
+    expiresAt: null,
+    isActive: true,
     isDemo: true,
+    sortOrder: 2,
+  },
+];
+
+const defaultUsers = (): AdminUserItem[] => [
+  {
+    id: mockAdminUser.id,
+    name: mockAdminUser.name,
+    email: mockAdminUser.email,
+    role: 'ADMIN',
+    isActive: true,
+    createdAt: new Date(Date.now() - 30 * 86400_000).toISOString(),
+    bookingCount: 0,
+  },
+  {
+    id: mockRegularUser.id,
+    name: mockRegularUser.name,
+    email: mockRegularUser.email,
+    role: 'USER',
+    isActive: true,
+    createdAt: new Date(Date.now() - 10 * 86400_000).toISOString(),
+    bookingCount: 1,
+  },
+  {
+    id: '33333333-3333-4333-8333-333333333333',
+    name: 'Priya Sharma',
+    email: 'priya@example.com',
+    role: 'USER',
+    isActive: true,
+    createdAt: new Date(Date.now() - 5 * 86400_000).toISOString(),
+    bookingCount: 2,
   },
 ];
 
@@ -220,6 +263,7 @@ export const mockDb = {
   bookings: defaultBookings(),
   categories: defaultCategories(),
   promotions: defaultPromotions(),
+  users: defaultUsers(),
   newsletterEmails: new Set<string>(),
 };
 
@@ -228,6 +272,7 @@ export function resetMockDb(): void {
   mockDb.bookings = defaultBookings();
   mockDb.categories = defaultCategories();
   mockDb.promotions = defaultPromotions();
+  mockDb.users = defaultUsers();
   mockDb.newsletterEmails = new Set<string>();
 }
 
@@ -289,6 +334,31 @@ export const handlers = [
     );
   }),
 
+  http.patch(`${API_BASE}/auth/password`, async ({ request }) => {
+    const auth = request.headers.get('authorization');
+    if (!auth) {
+      return HttpResponse.json(
+        { error: { code: 'UNAUTHENTICATED', message: 'Authentication required', details: [] } },
+        { status: 401 },
+      );
+    }
+    const body = (await request.json()) as { currentPassword: string; newPassword: string };
+    const expected = auth.includes('mock-admin-jwt') ? 'AdminPass1' : 'Password1';
+    if (body.currentPassword !== expected) {
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'INVALID_CURRENT_PASSWORD',
+            message: 'Current password is incorrect.',
+            details: [],
+          },
+        },
+        { status: 400 },
+      );
+    }
+    return HttpResponse.json({ message: 'Password updated successfully.' });
+  }),
+
   http.get(`${API_BASE}/categories`, ({ request }) => {
     const url = new URL(request.url);
     const includeInactive = url.searchParams.get('includeInactive') === 'true';
@@ -324,7 +394,7 @@ export const handlers = [
   }),
 
   http.get(`${API_BASE}/promotions`, () => {
-    return HttpResponse.json({ data: mockDb.promotions });
+    return HttpResponse.json({ data: mockDb.promotions.filter((p) => p.isActive) });
   }),
 
   http.post(`${API_BASE}/newsletter/subscribe`, async ({ request }) => {
@@ -377,11 +447,13 @@ export const handlers = [
     const city = url.searchParams.get('city')?.toLowerCase() ?? '';
     const featured = url.searchParams.get('featured') === 'true';
     const availableOnly = url.searchParams.get('availableOnly') === 'true';
+    const includeUnpublished = url.searchParams.get('includeUnpublished') === 'true';
     const sort = url.searchParams.get('sort') ?? 'date';
     const minPrice = url.searchParams.get('minPrice');
     const maxPrice = url.searchParams.get('maxPrice');
 
     const filtered = mockDb.events.filter((e) => {
+      if (!includeUnpublished && e.isPublished === false) return false;
       if (
         q &&
         !e.name.toLowerCase().includes(q) &&
@@ -487,44 +559,147 @@ export const handlers = [
     return HttpResponse.json(booking);
   }),
 
-  http.get(`${API_BASE}/admin/stats`, () => {
+  http.get(`${API_BASE}/admin/stats`, ({ request }) => {
+    const url = new URL(request.url);
+    const rangeParam = url.searchParams.get('range');
+    const range: '7d' | '30d' | '90d' =
+      rangeParam === '7d' || rangeParam === '90d' ? rangeParam : '30d';
     const confirmed = mockDb.bookings.filter((b) => b.status === 'confirmed');
+    const totalRevenue = confirmed.reduce((sum, b) => sum + b.totalPrice, 0);
+    const totalTicketsSold = confirmed.reduce((sum, b) => sum + b.tickets, 0);
+
+    const bucketCount = range === '7d' ? 7 : 6;
+    const revenueSeries = Array.from({ length: bucketCount }, (_, i) => {
+      const dt = new Date(Date.now() - (bucketCount - 1 - i) * 86400_000);
+      return {
+        date: dt.toISOString().slice(0, 10),
+        label: dt.toLocaleDateString('en-IN', { month: 'short', day: 'numeric' }),
+        revenue: i === bucketCount - 1 ? totalRevenue : 0,
+        bookings: i === bucketCount - 1 ? confirmed.length : 0,
+      };
+    });
+
+    const catMap = new Map<
+      string,
+      {
+        eventCount: number;
+        totalSeats: number;
+        seatsAvailable: number;
+        priceSum: number;
+      }
+    >();
+    for (const ev of mockDb.events) {
+      const prev = catMap.get(ev.category) ?? {
+        eventCount: 0,
+        totalSeats: 0,
+        seatsAvailable: 0,
+        priceSum: 0,
+      };
+      catMap.set(ev.category, {
+        eventCount: prev.eventCount + 1,
+        totalSeats: prev.totalSeats + ev.totalSeats,
+        seatsAvailable: prev.seatsAvailable + ev.seatsAvailable,
+        priceSum: prev.priceSum + ev.ticketPrice,
+      });
+    }
+
+    const inventorySummary = Array.from(catMap.entries()).map(([category, agg]) => ({
+      category,
+      eventCount: agg.eventCount,
+      totalSeats: agg.totalSeats,
+      seatsAvailable: agg.seatsAvailable,
+      avgPrice: Math.round(agg.priceSum / agg.eventCount),
+      salesRate:
+        agg.totalSeats > 0
+          ? Math.round(((agg.totalSeats - agg.seatsAvailable) / agg.totalSeats) * 100)
+          : 0,
+    }));
+
     return HttpResponse.json({
       totalEvents: mockDb.events.length,
-      upcomingEvents: mockDb.events.filter((e) => new Date(e.eventDate).getTime() > Date.now()).length,
+      upcomingEvents: mockDb.events.filter((e) => new Date(e.eventDate).getTime() > Date.now())
+        .length,
       totalBookings: mockDb.bookings.length,
       confirmedBookings: confirmed.length,
-      totalTicketsSold: confirmed.reduce((sum, b) => sum + b.tickets, 0),
-      totalRevenue: confirmed.reduce((sum, b) => sum + b.totalPrice, 0),
-      categoryBreakdown: [{ category: 'concert', eventCount: 3 }],
+      totalTicketsSold,
+      totalRevenue,
+      registeredUsers: mockDb.users.length,
+      activeUsers: mockDb.users.filter((u) => u.isActive).length,
+      range,
+      periodRevenue: totalRevenue,
+      previousRevenue: 0,
+      categoryBreakdown: inventorySummary.map((item) => ({
+        category: item.category,
+        eventCount: item.eventCount,
+      })),
+      revenueSeries,
+      topEvents: mockDb.events.slice(0, 4).map((ev) => ({
+        id: ev.id,
+        eventCode: ev.eventCode,
+        name: ev.name,
+        category: ev.category,
+        eventDate: ev.eventDate,
+        city: ev.city,
+        imageUrl: ev.imageUrl,
+        ticketPrice: ev.ticketPrice,
+        totalSeats: ev.totalSeats,
+        seatsAvailable: ev.seatsAvailable,
+        ticketsSold: ev.seatsSold ?? ev.totalSeats - ev.seatsAvailable,
+        revenue: (ev.seatsSold ?? ev.totalSeats - ev.seatsAvailable) * ev.ticketPrice,
+        bookingsCount: confirmed.filter((b) => b.eventId === ev.id).length,
+      })),
+      inventorySummary,
     });
   }),
 
-  http.get(`${API_BASE}/admin/bookings`, () => {
-    const items: AdminBookingItem[] = mockDb.bookings.map((b) => ({
-      id: b.id,
-      eventId: b.eventId,
-      userId: mockRegularUser.id,
-      user: {
-        id: mockRegularUser.id,
-        name: mockRegularUser.name,
-        email: mockRegularUser.email,
-      },
-      event: {
-        id: b.eventId,
-        eventCode: b.event.eventCode,
-        name: b.event.name,
-        venue: b.event.venue,
-        city: 'Delhi',
-        eventDate: b.event.eventDate,
-      },
-      tickets: b.tickets,
-      unitPrice: b.unitPrice,
-      totalPrice: b.totalPrice,
-      status: b.status,
-      bookedAt: b.bookedAt,
-      cancelledAt: b.cancelledAt,
-    }));
+  http.get(`${API_BASE}/admin/bookings`, ({ request }) => {
+    const url = new URL(request.url);
+    const status = url.searchParams.get('status') ?? '';
+    const q = url.searchParams.get('q')?.toLowerCase() ?? '';
+    const eventId = url.searchParams.get('eventId') ?? '';
+
+    const items: AdminBookingItem[] = mockDb.bookings
+      .map((b) => {
+        const ev = mockDb.events.find((e) => e.id === b.eventId);
+        return {
+          id: b.id,
+          eventId: b.eventId,
+          userId: mockRegularUser.id,
+          user: {
+            id: mockRegularUser.id,
+            name: mockRegularUser.name,
+            email: mockRegularUser.email,
+          },
+          event: {
+            id: b.eventId,
+            eventCode: b.event.eventCode,
+            name: b.event.name,
+            venue: b.event.venue,
+            city: ev?.city ?? 'Delhi',
+            eventDate: b.event.eventDate,
+          },
+          tickets: b.tickets,
+          unitPrice: b.unitPrice,
+          totalPrice: b.totalPrice,
+          status: b.status,
+          bookedAt: b.bookedAt,
+          cancelledAt: b.cancelledAt,
+        };
+      })
+      .filter((item) => {
+        if (status && item.status !== status) return false;
+        if (eventId && item.eventId !== eventId) return false;
+        if (
+          q &&
+          !item.id.toLowerCase().includes(q) &&
+          !item.user.name.toLowerCase().includes(q) &&
+          !item.user.email.toLowerCase().includes(q) &&
+          !item.event.name.toLowerCase().includes(q)
+        ) {
+          return false;
+        }
+        return true;
+      });
     return HttpResponse.json({
       data: items,
       page: 1,
@@ -532,6 +707,105 @@ export const handlers = [
       total: items.length,
       totalPages: 1,
     });
+  }),
+
+  http.get(`${API_BASE}/admin/users`, ({ request }) => {
+    const url = new URL(request.url);
+    const q = url.searchParams.get('q')?.toLowerCase() ?? '';
+    const role = url.searchParams.get('role') ?? '';
+    const isActive = url.searchParams.get('isActive') ?? '';
+    const filtered = mockDb.users.filter((u) => {
+      if (q && !u.name.toLowerCase().includes(q) && !u.email.toLowerCase().includes(q)) {
+        return false;
+      }
+      if (role && u.role !== role) return false;
+      if (isActive === 'true' && !u.isActive) return false;
+      if (isActive === 'false' && u.isActive) return false;
+      return true;
+    });
+    return HttpResponse.json({
+      data: filtered,
+      page: 1,
+      limit: 15,
+      total: filtered.length,
+      totalPages: 1,
+    });
+  }),
+
+  http.patch(`${API_BASE}/admin/users/:id`, async ({ params, request }) => {
+    if (params.id === mockAdminUser.id) {
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'CANNOT_MODIFY_SELF',
+            message: 'You cannot change your own role or active status.',
+            details: [],
+          },
+        },
+        { status: 409 },
+      );
+    }
+    const body = (await request.json()) as { role?: 'USER' | 'ADMIN'; isActive?: boolean };
+    const user = mockDb.users.find((u) => u.id === params.id);
+    if (!user) {
+      return HttpResponse.json(
+        { error: { code: 'USER_NOT_FOUND', message: 'User not found', details: [] } },
+        { status: 404 },
+      );
+    }
+    if (body.role !== undefined) user.role = body.role;
+    if (body.isActive !== undefined) user.isActive = body.isActive;
+    return HttpResponse.json(user);
+  }),
+
+  http.get(`${API_BASE}/admin/promotions`, () => {
+    return HttpResponse.json({ data: mockDb.promotions });
+  }),
+
+  http.post(`${API_BASE}/admin/promotions`, async ({ request }) => {
+    const body = (await request.json()) as Partial<AdminPromotionItem> & {
+      code: string;
+      title: string;
+      description: string;
+      badgeText: string;
+      discountLabel: string;
+    };
+    const created: AdminPromotionItem = {
+      id: `p-${Date.now()}`,
+      code: body.code.toUpperCase(),
+      title: body.title,
+      description: body.description,
+      badgeText: body.badgeText,
+      discountLabel: body.discountLabel,
+      discountType: body.discountType ?? 'PERCENT',
+      discountValue: body.discountValue ?? 0,
+      minTickets: body.minTickets ?? 1,
+      startsAt: body.startsAt ?? null,
+      expiresAt: body.expiresAt ?? null,
+      isActive: body.isActive ?? true,
+      isDemo: body.isDemo ?? false,
+      sortOrder: body.sortOrder ?? 10,
+    };
+    mockDb.promotions.push(created);
+    return HttpResponse.json(created, { status: 201 });
+  }),
+
+  http.patch(`${API_BASE}/admin/promotions/:id`, async ({ params, request }) => {
+    const body = (await request.json()) as Partial<AdminPromotionItem>;
+    const promo = mockDb.promotions.find((p) => p.id === params.id);
+    if (!promo) {
+      return HttpResponse.json(
+        { error: { code: 'PROMOTION_NOT_FOUND', message: 'Not found', details: [] } },
+        { status: 404 },
+      );
+    }
+    Object.assign(promo, body);
+    return HttpResponse.json(promo);
+  }),
+
+  http.delete(`${API_BASE}/admin/promotions/:id`, ({ params }) => {
+    mockDb.promotions = mockDb.promotions.filter((p) => p.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
   }),
 
   http.post(`${API_BASE}/events`, async ({ request }) => {
@@ -544,6 +818,7 @@ export const handlers = [
       organizer: body.organizer ?? 'StagePass Live',
       imageUrl: body.imageUrl ?? null,
       isFeatured: Boolean(body.isFeatured),
+      isPublished: body.isPublished ?? true,
       isDemo: Boolean(body.isDemo),
       id: `e-${Date.now()}`,
       seatsAvailable: body.totalSeats,

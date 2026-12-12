@@ -26,3 +26,11 @@ export async function fetchMe(): Promise<{ user: UserProfile }> {
   const res = await apiClient.get<{ user: UserProfile }>('/auth/me');
   return res.data;
 }
+
+export async function changePasswordApi(payload: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<{ message: string }> {
+  const res = await apiClient.patch<{ message: string }>('/auth/password', payload);
+  return res.data;
+}

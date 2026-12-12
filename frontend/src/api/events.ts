@@ -24,6 +24,7 @@ export interface EventSearchParams {
   page?: number;
   limit?: number;
   includePast?: boolean;
+  includeUnpublished?: boolean;
 }
 
 export interface EventMutationPayload {
@@ -37,6 +38,7 @@ export interface EventMutationPayload {
   organizer?: string;
   imageUrl?: string | null;
   isFeatured?: boolean;
+  isPublished?: boolean;
   isDemo?: boolean;
   eventDate: string;
   ticketPrice: number;
@@ -58,7 +60,8 @@ export function hasActiveSearchFilters(params: EventSearchParams): boolean {
       params.dateTo ||
       (params.minPrice !== undefined && params.minPrice !== '') ||
       (params.maxPrice !== undefined && params.maxPrice !== '') ||
-      params.includePast,
+      params.includePast ||
+      params.includeUnpublished,
   );
 }
 
@@ -88,6 +91,7 @@ export async function fetchEvents(
       cleanParams.maxPrice = params.maxPrice;
     }
     if (params.includePast) cleanParams.includePast = true;
+    if (params.includeUnpublished) cleanParams.includeUnpublished = true;
 
     const res = await apiClient.get<PaginatedResponse<EventItem>>('/events/search', {
       params: cleanParams,

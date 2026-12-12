@@ -38,6 +38,7 @@ export interface EventItem {
   organizer?: string;
   imageUrl: string | null;
   isFeatured: boolean;
+  isPublished?: boolean;
   isDemo?: boolean;
   eventDate: string;
   ticketPrice: number;
@@ -53,8 +54,41 @@ export interface PromotionItem {
   description: string;
   badgeText: string;
   discountLabel: string;
+  discountType?: string;
+  discountValue?: number;
   minTickets: number;
+  startsAt?: string | null;
+  expiresAt?: string | null;
+  isActive?: boolean;
   isDemo: boolean;
+  sortOrder?: number;
+}
+
+export interface AdminPromotionItem {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  badgeText: string;
+  discountLabel: string;
+  discountType: 'PERCENT' | 'FLAT' | 'PERK';
+  discountValue: number;
+  minTickets: number;
+  startsAt: string | null;
+  expiresAt: string | null;
+  isActive: boolean;
+  isDemo: boolean;
+  sortOrder: number;
+}
+
+export interface AdminUserItem {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  isActive: boolean;
+  createdAt: string;
+  bookingCount: number;
 }
 
 export interface NewsletterSubscribeResponse {
@@ -107,6 +141,8 @@ export interface AdminBookingItem {
   cancelledAt: string | null;
 }
 
+export type AdminStatsRange = '7d' | '30d' | '90d';
+
 export interface AdminStats {
   totalEvents: number;
   upcomingEvents: number;
@@ -114,7 +150,36 @@ export interface AdminStats {
   confirmedBookings: number;
   totalTicketsSold: number;
   totalRevenue: number;
+  registeredUsers: number;
+  activeUsers: number;
+  range: AdminStatsRange;
+  periodRevenue: number;
+  previousRevenue: number;
   categoryBreakdown: Array<{ category: string; eventCount: number }>;
+  revenueSeries: Array<{ date: string; label: string; revenue: number; bookings: number }>;
+  topEvents: Array<{
+    id: string;
+    eventCode: string;
+    name: string;
+    category: string;
+    eventDate: string;
+    city: string;
+    imageUrl: string | null;
+    ticketPrice: number;
+    totalSeats: number;
+    seatsAvailable: number;
+    ticketsSold: number;
+    revenue: number;
+    bookingsCount: number;
+  }>;
+  inventorySummary: Array<{
+    category: string;
+    eventCount: number;
+    totalSeats: number;
+    seatsAvailable: number;
+    avgPrice: number;
+    salesRate: number;
+  }>;
 }
 
 export interface PaginatedResponse<T> {
