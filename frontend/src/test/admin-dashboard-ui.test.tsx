@@ -1,7 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { App } from '../App';
-import { mockAdminUser, mockRegularUser } from './mswServer';
+import { mockAdminUser, mockRegularUser, server } from './mswServer';
 
 function signInAsAdmin() {
   localStorage.setItem(
@@ -193,5 +194,44 @@ describe('StagePass Admin Dashboard UI', () => {
     await user.click(screen.getByRole('button', { name: /update password/i }));
 
     expect(await screen.findByText(/password updated successfully/i)).toBeInTheDocument();
+  });
+
+  it('renders /admin cleanly with real backend stats shape (availableSeats, soldSeats, empty topEvents)', async () => {
+    signInAsAdmin();
+    server.use(
+      http.get('http://localhost:4000/api/admin/stats', () =>
+        HttpResponse.json({
+          totalEvents: 45,
+          upcomingEvents: 44,
+          totalBookings: 0,
+          confirmedBookings: 0,
+          totalTicketsSold: 0,
+          totalRevenue: 0,
+          registeredUsers: 1,
+          activeUsers: 1,
+          range: '30d',
+          periodRevenue: 0,
+          previousRevenue: 0,
+          categoryBreakdown: [{ category: 'sports', eventCount: 8 }],
+          revenueSeries: [{ date: '2026-12-10', label: 'Dec 10', revenue: 0, bookings: 0 }],
+          topEvents: [],
+          inventorySummary: [
+            {
+              category: 'sports',
+              avgPrice: 830.25,
+              totalSeats: 4820,
+              availableSeats: 3580,
+              soldSeats: 1240,
+              salesRate: 26,
+            },
+          ],
+        }),
+      ),
+    );
+    window.history.pushState({}, '', '/admin');
+    render(<App />);
+
+    expect(await screen.findByText(/3,580 seats/i)).toBeInTheDocument();
+    expect(screen.getByText(/26% sold/i)).toBeInTheDocument();
   });
 });
