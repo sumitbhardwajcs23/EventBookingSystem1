@@ -27,6 +27,7 @@ export function createApp(options: CreateAppOptions = {}) {
     options.authRateLimitMax ?? (config.NODE_ENV === 'test' ? 1000 : 10);
 
   const app = express();
+  app.set('trust proxy', 1);
 
   app.use(requestIdMiddleware);
   app.use(helmet());

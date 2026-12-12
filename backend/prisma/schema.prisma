@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
@@ -7,22 +8,12 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Role {
-  USER
-  ADMIN
-}
-
-enum BookingStatus {
-  CONFIRMED
-  CANCELLED
-}
-
 model EventCategoryConfig {
   slug      String   @id @db.VarChar(50)
   name      String   @db.VarChar(80)
   isActive  Boolean  @default(true) @map("is_active")
   sortOrder Int      @default(0) @map("sort_order")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@map("categories")
 }
@@ -33,9 +24,9 @@ model User {
   email        String    @unique @db.VarChar(255)
   passwordHash String    @map("password_hash") @db.VarChar(255)
   role         Role      @default(USER)
-  events       Event[]
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   bookings     Booking[]
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  events       Event[]
 
   @@map("users")
 }
@@ -44,30 +35,32 @@ model Event {
   id             String    @id @default(uuid()) @db.Uuid
   eventCode      String    @unique @map("event_code") @db.VarChar(30)
   name           String    @db.VarChar(150)
-  description    String    @default("")
   venue          String    @db.VarChar(150)
-  address        String    @default("") @db.VarChar(255)
-  city           String    @default("") @db.VarChar(100)
   category       String    @db.VarChar(50)
-  organizer      String    @default("StagePass Live") @db.VarChar(120)
-  imageUrl       String?   @map("image_url") @db.VarChar(500)
-  isFeatured     Boolean   @default(false) @map("is_featured")
-  isDemo         Boolean   @default(false) @map("is_demo")
-  eventDate      DateTime  @map("event_date") @db.Timestamptz
+  eventDate      DateTime  @map("event_date") @db.Timestamptz(6)
   priceCents     Int       @map("price_cents")
   totalSeats     Int       @map("total_seats")
   seatsAvailable Int       @map("seats_available")
-  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
   createdBy      String    @map("created_by") @db.Uuid
-  creator        User      @relation(fields: [createdBy], references: [id])
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  address        String    @default("") @db.VarChar(255)
+  city           String    @default("") @db.VarChar(100)
+  description    String    @default("")
+  imageUrl       String?   @map("image_url") @db.VarChar(500)
+  isFeatured     Boolean   @default(false) @map("is_featured")
+  isDemo         Boolean   @default(false) @map("is_demo")
+  organizer      String    @default("StagePass Live") @db.VarChar(120)
   bookings       Booking[]
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  creator        User      @relation(fields: [createdBy], references: [id])
 
   @@index([eventDate])
   @@index([category])
   @@index([city])
   @@index([priceCents])
+  @@index([city(ops: raw("gin_trgm_ops"))], map: "events_city_trgm_idx", type: Gin)
+  @@index([organizer(ops: raw("gin_trgm_ops"))], map: "events_organizer_trgm_idx", type: Gin)
   @@map("events")
 }
 
@@ -82,7 +75,7 @@ model Promotion {
   isActive      Boolean  @default(true) @map("is_active")
   isDemo        Boolean  @default(true) @map("is_demo")
   sortOrder     Int      @default(0) @map("sort_order")
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@map("promotions")
 }
@@ -90,7 +83,7 @@ model Promotion {
 model NewsletterSubscription {
   id        String   @id @default(uuid()) @db.Uuid
   email     String   @unique @db.VarChar(255)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@map("newsletter_subscriptions")
 }
@@ -103,13 +96,23 @@ model Booking {
   unitPriceCents  Int           @map("unit_price_cents")
   totalPriceCents Int           @map("total_price_cents")
   status          BookingStatus @default(CONFIRMED)
-  bookedAt        DateTime      @default(now()) @map("booked_at") @db.Timestamptz
-  cancelledAt     DateTime?     @map("cancelled_at") @db.Timestamptz
-  user            User          @relation(fields: [userId], references: [id])
+  bookedAt        DateTime      @default(now()) @map("booked_at") @db.Timestamptz(6)
+  cancelledAt     DateTime?     @map("cancelled_at") @db.Timestamptz(6)
   event           Event         @relation(fields: [eventId], references: [id])
+  user            User          @relation(fields: [userId], references: [id])
 
   @@index([userId])
   @@index([eventId])
   @@index([userId, bookedAt])
   @@map("bookings")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
 }
