@@ -128,7 +128,9 @@ describe('StagePass End-to-End User Journeys', () => {
     render(<App />);
 
     expect(await screen.findByText(/confirmed revenue/i)).toBeInTheDocument();
-    expect(screen.getByText('₹2,998')).toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText(/platform statistics/i)).getByText('₹2,998'),
+    ).toBeInTheDocument();
 
     // Switch to All Bookings tab
     await user.click(screen.getByRole('tab', { name: /all bookings/i }));

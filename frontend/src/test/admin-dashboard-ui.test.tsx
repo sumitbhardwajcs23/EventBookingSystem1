@@ -49,7 +49,7 @@ describe('StagePass Admin Dashboard UI', () => {
     expect(await screen.findByText(/recent activity & alerts/i)).toBeInTheDocument();
 
     // Logout button works
-    await user.click(within(sidebar).getByRole('button', { name: /logout/i }));
+    await user.click(screen.getByRole('button', { name: /^logout$/i }));
     await waitFor(() => {
       expect(localStorage.getItem('stagepass_auth')).toBeNull();
     });
@@ -85,7 +85,7 @@ describe('StagePass Admin Dashboard UI', () => {
 
     expect(await screen.findByText('Indie Rock Night')).toBeInTheDocument();
 
-    const searchInput = screen.getByPlaceholderText(/search events/i);
+    const searchInput = screen.getByLabelText('Search events');
     await user.type(searchInput, 'Sufi');
     await waitFor(() => {
       expect(screen.getByText('Sufi Evening')).toBeInTheDocument();
@@ -163,8 +163,12 @@ describe('StagePass Admin Dashboard UI', () => {
 
     expect(await screen.findByText('MONSOON25')).toBeInTheDocument();
 
-    const createdCard = screen.getByText('MONSOON25').closest('tr') ?? screen.getByText('MONSOON25').closest('[data-testid="promo-card"]')!;
+    const createdCard =
+      screen.getByText('MONSOON25').closest('tr') ??
+      screen.getByText('MONSOON25').closest('[data-testid="promo-card"]')!;
     await user.click(within(createdCard as HTMLElement).getByRole('button', { name: /delete/i }));
+    const confirmDialog = await screen.findByRole('dialog');
+    await user.click(within(confirmDialog).getByRole('button', { name: /delete offer/i }));
     await waitFor(() => {
       expect(screen.queryByText('MONSOON25')).not.toBeInTheDocument();
     });

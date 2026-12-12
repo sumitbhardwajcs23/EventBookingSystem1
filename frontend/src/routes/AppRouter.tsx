@@ -4,6 +4,12 @@ import { AuthLayout } from '../layouts/AuthLayout';
 import { MainLayout } from '../layouts/MainLayout';
 import { AboutPage } from '../pages/AboutPage';
 import { AdminEventsPage } from '../pages/AdminEventsPage';
+import { AdminBookingsPage } from '../pages/admin/AdminBookingsPage';
+import { AdminOffersPage } from '../pages/admin/AdminOffersPage';
+import { AdminOverviewPage } from '../pages/admin/AdminOverviewPage';
+import { AdminReportsPage } from '../pages/admin/AdminReportsPage';
+import { AdminSettingsPage } from '../pages/admin/AdminSettingsPage';
+import { AdminUsersPage } from '../pages/admin/AdminUsersPage';
 import { CreateEventPage } from '../pages/CreateEventPage';
 import { EditEventPage } from '../pages/EditEventPage';
 import { EventDetailsPage } from '../pages/EventDetailsPage';
@@ -44,10 +50,15 @@ export function AppRouter() {
 
       <Route element={<AdminRoute />}>
         <Route element={<AdminLayout />}>
-          <Route path="/admin" element={<AdminEventsPage />} />
+          <Route path="/admin" element={<AdminOverviewPage />} />
           <Route path="/admin/events" element={<AdminEventsPage />} />
           <Route path="/admin/events/new" element={<CreateEventPage />} />
           <Route path="/admin/events/:id/edit" element={<EditEventPage />} />
+          <Route path="/admin/bookings" element={<AdminBookingsPage />} />
+          <Route path="/admin/users" element={<AdminUsersPage />} />
+          <Route path="/admin/offers" element={<AdminOffersPage />} />
+          <Route path="/admin/reports" element={<AdminReportsPage />} />
+          <Route path="/admin/settings" element={<AdminSettingsPage />} />
         </Route>
       </Route>
     </Routes>
