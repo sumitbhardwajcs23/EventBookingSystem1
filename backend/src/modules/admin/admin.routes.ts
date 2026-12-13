@@ -14,6 +14,7 @@ import {
   adminStatsQuerySchema,
   adminUserIdParamsSchema,
   adminUsersQuerySchema,
+  categoryAnalyticsQuerySchema,
   createPromotionBodySchema,
   promotionIdParamsSchema,
   updateAdminUserBodySchema,
@@ -30,6 +31,11 @@ export function createAdminRouter(
 
   router.get('/bookings', validate({ query: adminBookingsQuerySchema }), controller.listBookings);
   router.get('/stats', validate({ query: adminStatsQuerySchema }), controller.stats);
+  router.get(
+    '/analytics/categories',
+    validate({ query: categoryAnalyticsQuerySchema }),
+    controller.categoryAnalytics,
+  );
 
   router.get('/users', validate({ query: adminUsersQuerySchema }), controller.listUsers);
   router.patch(

@@ -117,3 +117,25 @@ export const updatePromotionBodySchema = z
     (v) => !(v.discountType === 'percentage' && v.discountValue !== undefined && v.discountValue > 100),
     { message: 'Percentage discount cannot exceed 100%', path: ['discountValue'] },
   );
+
+export const categoryAnalyticsQuerySchema = z
+  .object({
+    dateFrom: z.preprocess(emptyToUndefined, z.coerce.date().optional()),
+    dateTo: z.preprocess((value) => {
+      const cleaned = emptyToUndefined(value);
+      if (typeof cleaned === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(cleaned.trim())) {
+        return `${cleaned.trim()}T23:59:59.999Z`;
+      }
+      return cleaned;
+    }, z.coerce.date().optional()),
+    category: z.preprocess(emptyToUndefined, z.string().trim().toLowerCase().min(1).max(50).optional()),
+    city: z.preprocess(emptyToUndefined, z.string().trim().min(1).max(100).optional()),
+    status: z.preprocess(
+      emptyToUndefined,
+      z.enum(['all', 'upcoming', 'completed']).default('all'),
+    ),
+  })
+  .refine((v) => !(v.dateFrom && v.dateTo && v.dateFrom.getTime() > v.dateTo.getTime()), {
+    message: 'dateFrom cannot be after dateTo',
+    path: ['dateTo'],
+  });

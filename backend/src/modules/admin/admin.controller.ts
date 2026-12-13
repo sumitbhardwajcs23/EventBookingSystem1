@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { BookingStatus, UserRole } from '../../domain/types';
-import type { StatsRange } from './admin.repository';
+import type { CategoryAnalyticsFilter, StatsRange } from './admin.repository';
 import type {
   AdminService,
   CreatePromotionServiceInput,
@@ -116,6 +116,17 @@ export class AdminController {
     try {
       await this.adminService.deletePromotion(req.params.id!);
       res.status(204).send();
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  categoryAnalytics = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const result = await this.adminService.getCategoryAnalytics(
+        req.query as unknown as CategoryAnalyticsFilter,
+      );
+      res.status(200).json(result);
     } catch (err) {
       next(err);
     }

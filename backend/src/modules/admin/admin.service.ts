@@ -9,6 +9,8 @@ import type {
   AdminRepository,
   AdminStats,
   AdminUserItem,
+  CategoryAnalyticsFilter,
+  CategoryAnalyticsResult,
   StatsRange,
 } from './admin.repository';
 
@@ -205,5 +207,9 @@ export class AdminService {
     if (!deleted) {
       throw new NotFoundError('Promotion not found.', 'PROMOTION_NOT_FOUND');
     }
+  }
+
+  async getCategoryAnalytics(filter: CategoryAnalyticsFilter): Promise<CategoryAnalyticsResult> {
+    return this.adminRepository.getCategoryAnalytics(this.clock.now(), filter);
   }
 }
