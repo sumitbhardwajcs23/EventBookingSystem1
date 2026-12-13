@@ -39,6 +39,11 @@ export function createAdminRouter(
   );
 
   router.get('/promotions', controller.listPromotions);
+  router.get(
+    '/promotions/:id/redemptions',
+    validate({ params: promotionIdParamsSchema }),
+    controller.getPromotionRedemptions,
+  );
   router.post('/promotions', validate({ body: createPromotionBodySchema }), controller.createPromotion);
   router.patch(
     '/promotions/:id',

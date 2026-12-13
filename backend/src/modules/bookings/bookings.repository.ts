@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../domain/errors';
+import { evaluatePromotionEligibility } from '../promotions/promo-evaluator';
 
 export interface BookingEventSummary {
   name: string;
@@ -195,18 +196,110 @@ export class PrismaBookingRepository implements BookingRepository {
       }
 
       const subtotalCents = unitPriceCents * input.tickets;
-      const totalPriceCents = subtotalCents;
+      let promotionId: string | null = null;
+      let promoCode: string | null = null;
+      let discountCents = 0;
+      let totalPriceCents = subtotalCents;
 
-      return tx.booking.create({
+      if (input.promoCode) {
+        const promoRows = await tx.$queryRaw<
+          Array<{
+            id: string;
+            code: string;
+            title: string;
+            discount_type: string;
+            discount_value: number;
+            max_discount_cents: number | null;
+            min_booking_amount_cents: number;
+            min_tickets: number;
+            total_usage_limit: number | null;
+            per_user_usage_limit: number | null;
+            applicable_categories: string[];
+            applicable_cities: string[];
+            applicable_event_ids: string[];
+            starts_at: Date | null;
+            expires_at: Date | null;
+            is_active: boolean;
+          }>
+        >`
+          SELECT
+            id, code, title, discount_type, discount_value, max_discount_cents,
+            min_booking_amount_cents, min_tickets, total_usage_limit, per_user_usage_limit,
+            applicable_categories, applicable_cities, applicable_event_ids,
+            starts_at, expires_at, is_active
+          FROM promotions
+          WHERE UPPER(code) = UPPER(${input.promoCode.trim()})
+          FOR UPDATE
+        `;
+
+        const lockedPromo = promoRows[0];
+        const evMeta = await tx.event.findUnique({
+          where: { id: input.eventId },
+          select: { id: true, category: true, city: true },
+        });
+
+        let globalRedemptions = 0;
+        let userRedemptions = 0;
+        if (lockedPromo) {
+          const [gCount, uCount] = await Promise.all([
+            tx.promotionRedemption.count({
+              where: { promotionId: lockedPromo.id, status: 'APPLIED' },
+            }),
+            tx.promotionRedemption.count({
+              where: { promotionId: lockedPromo.id, userId: input.userId, status: 'APPLIED' },
+            }),
+          ]);
+          globalRedemptions = gCount;
+          userRedemptions = uCount;
+        }
+
+        const evaluated = evaluatePromotionEligibility({
+          promotion: lockedPromo
+            ? {
+                id: lockedPromo.id,
+                code: lockedPromo.code,
+                title: lockedPromo.title,
+                discountType: lockedPromo.discount_type,
+                discountValue: lockedPromo.discount_value,
+                maxDiscountCents: lockedPromo.max_discount_cents,
+                minBookingAmountCents: lockedPromo.min_booking_amount_cents,
+                minTickets: lockedPromo.min_tickets,
+                totalUsageLimit: lockedPromo.total_usage_limit,
+                perUserUsageLimit: lockedPromo.per_user_usage_limit,
+                applicableCategories: lockedPromo.applicable_categories ?? [],
+                applicableCities: lockedPromo.applicable_cities ?? [],
+                applicableEventIds: lockedPromo.applicable_event_ids ?? [],
+                startsAt: lockedPromo.starts_at,
+                expiresAt: lockedPromo.expires_at,
+                isActive: lockedPromo.is_active,
+              }
+            : null,
+          event: evMeta ?? { id: input.eventId, category: '', city: '' },
+          tickets: input.tickets,
+          subtotalCents,
+          now: input.now,
+          globalRedemptions,
+          userRedemptions,
+        });
+
+        promotionId = evaluated.promotionId;
+        promoCode = evaluated.promoCode;
+        discountCents = evaluated.discountCents;
+        totalPriceCents = evaluated.finalTotalCents;
+      }
+
+      const createdBooking = await tx.booking.create({
         data: {
           userId: input.userId,
           eventId: input.eventId,
           ticketTierId: resolvedTierId,
           ticketTierName: resolvedTierName,
+          promotionId,
+          promoCode,
           tickets: input.tickets,
           unitPriceCents,
           subtotalCents,
-          discountCents: 0,
+          discountCents,
           totalPriceCents,
           status: 'CONFIRMED',
           bookedAt: input.now,
@@ -215,6 +308,23 @@ export class PrismaBookingRepository implements BookingRepository {
           event: { select: EVENT_SUMMARY_SELECT },
         },
       });
+
+      if (promotionId && promoCode) {
+        await tx.promotionRedemption.create({
+          data: {
+            promotionId,
+            bookingId: createdBooking.id,
+            userId: input.userId,
+            eventId: input.eventId,
+            promoCode,
+            discountAmountCents: discountCents,
+            status: 'APPLIED',
+            redeemedAt: input.now,
+          },
+        });
+      }
+
+      return createdBooking;
     });
   }
 
@@ -313,6 +423,11 @@ export class PrismaBookingRepository implements BookingRepository {
           WHERE id = ${locked.event_id}::uuid
         `;
       }
+
+      await tx.promotionRedemption.updateMany({
+        where: { bookingId: locked.id, status: 'APPLIED' },
+        data: { status: 'REVERSED', reversedAt: input.now },
+      });
 
       return tx.booking.update({
         where: { id: locked.id },

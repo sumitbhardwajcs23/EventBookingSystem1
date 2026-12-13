@@ -98,7 +98,7 @@ export function createContainer(clock: Clock = new SystemClock()): Container {
   const adminController = new AdminController(adminService);
 
   const promotionsRepository = new PrismaPromotionsRepository(prisma);
-  const promotionsService = new PromotionsService(promotionsRepository);
+  const promotionsService = new PromotionsService(promotionsRepository, clock);
   const promotionsController = new PromotionsController(promotionsService);
 
   const inventoryRepository = new PrismaInventoryRepository(prisma);
