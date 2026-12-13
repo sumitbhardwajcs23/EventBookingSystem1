@@ -90,30 +90,25 @@ jobs:
           cat /tmp/backend-health.json
           [ "$CODE" = "200" ] || { echo "Backend health check failed (HTTP $CODE); aborting frontend deploy."; exit 1; }
 
-      - name: Deploy production site to Netlify via CLI
-        id: netlify_cli
-        if: ${{ secrets.NETLIFY_AUTH_TOKEN != '' }}
+      - name: Deploy production site to Netlify
+        id: netlify_deploy
         env:
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_BUILD_HOOK_URL: ${{ secrets.NETLIFY_BUILD_HOOK_URL }}
           NETLIFY_SITE_ID: ${{ vars.NETLIFY_SITE_ID || 'b8bfbd3f-1c29-4d7f-a39a-7ecce8b1c0ba' }}
         run: |
-          npx --yes netlify-cli deploy \
-            --prod \
-            --dir=frontend/dist \
-            --site="$NETLIFY_SITE_ID" \
-            --message="Production deploy from main (${GITHUB_SHA})"
-
-      - name: Trigger Netlify Build Hook (alternative when GitHub App is linked)
-        id: netlify_hook
-        if: ${{ secrets.NETLIFY_AUTH_TOKEN == '' && secrets.NETLIFY_BUILD_HOOK_URL != '' }}
-        run: |
-          curl -fsS -X POST -d '{}' "${{ secrets.NETLIFY_BUILD_HOOK_URL }}"
-
-      - name: Fail clearly if neither Netlify credential nor Build Hook is configured
-        if: ${{ secrets.NETLIFY_AUTH_TOKEN == '' && secrets.NETLIFY_BUILD_HOOK_URL == '' }}
-        run: |
-          echo "ERROR: Set NETLIFY_AUTH_TOKEN secret (recommended CI-gated deploy) or NETLIFY_BUILD_HOOK_URL." >&2
-          exit 1
+          if [ -n "${NETLIFY_AUTH_TOKEN:-}" ]; then
+            npx --yes netlify-cli deploy \
+              --prod \
+              --dir=frontend/dist \
+              --site="$NETLIFY_SITE_ID" \
+              --message="Production deploy from main (${GITHUB_SHA})"
+          elif [ -n "${NETLIFY_BUILD_HOOK_URL:-}" ]; then
+            curl -fsS -X POST -d '{}' "${NETLIFY_BUILD_HOOK_URL}"
+          else
+            echo "ERROR: Set NETLIFY_AUTH_TOKEN secret (recommended CI-gated deploy) or NETLIFY_BUILD_HOOK_URL." >&2
+            exit 1
+          fi
 
       - name: Verify live Netlify site responds 200 OK
         run: |
@@ -130,13 +125,15 @@ jobs:
           exit 1
 
       - name: Send failure webhook notification (optional)
-        if: ${{ failure() && secrets.DEPLOY_ALERT_WEBHOOK_URL != '' }}
+        if: ${{ failure() }}
         env:
           WEBHOOK_URL: ${{ secrets.DEPLOY_ALERT_WEBHOOK_URL }}
         run: |
-          curl -fsS -X POST -H 'Content-Type: application/json' \
-            -d "{\"text\":\"StagePass Netlify frontend deployment failed on commit ${GITHUB_SHA} (${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).\"}" \
-            "${WEBHOOK_URL}" || true
+          if [ -n "${WEBHOOK_URL:-}" ]; then
+            curl -fsS -X POST -H 'Content-Type: application/json' \
+              -d "{\"text\":\"StagePass Netlify frontend deployment failed on commit ${GITHUB_SHA} (${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).\"}" \
+              "${WEBHOOK_URL}" || true
+          fi
 
       - name: Write Netlify deployment summary
         if: always()

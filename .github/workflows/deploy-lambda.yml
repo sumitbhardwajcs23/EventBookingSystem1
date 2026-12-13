@@ -150,12 +150,16 @@ jobs:
           echo "Snapshot captured: codeSha256=${CURRENT_SHA}, latestVersion=${LATEST_VER}, aliasVersion=${ALIAS_VER}"
 
       - name: Apply production database migrations (when PRODUCTION_DATABASE_URL is set)
-        if: ${{ !inputs.rollback_version && secrets.PRODUCTION_DATABASE_URL != '' }}
+        if: ${{ !inputs.rollback_version }}
         working-directory: backend
         env:
           DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
         run: |
-          npx prisma migrate deploy
+          if [ -n "${DATABASE_URL:-}" ]; then
+            npx prisma migrate deploy
+          else
+            echo "Skipping prisma migrate deploy (PRODUCTION_DATABASE_URL secret not configured)."
+          fi
 
       - name: Download Lambda zip package
         if: ${{ !inputs.rollback_version }}
@@ -229,13 +233,15 @@ jobs:
             --function-version "${PREV}"
 
       - name: Send failure webhook notification (optional)
-        if: ${{ failure() && secrets.DEPLOY_ALERT_WEBHOOK_URL != '' }}
+        if: ${{ failure() }}
         env:
           WEBHOOK_URL: ${{ secrets.DEPLOY_ALERT_WEBHOOK_URL }}
         run: |
-          curl -fsS -X POST -H 'Content-Type: application/json' \
-            -d "{\"text\":\"StagePass Lambda deployment failed on commit ${GITHUB_SHA} (Run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}). Previous version: ${{ steps.snapshot.outputs.previous_version }}.\"}" \
-            "${WEBHOOK_URL}" || true
+          if [ -n "${WEBHOOK_URL:-}" ]; then
+            curl -fsS -X POST -H 'Content-Type: application/json' \
+              -d "{\"text\":\"StagePass Lambda deployment failed on commit ${GITHUB_SHA} (Run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}). Previous version: ${{ steps.snapshot.outputs.previous_version }}.\"}" \
+              "${WEBHOOK_URL}" || true
+          fi
 
       - name: Write deployment summary
         if: always()
