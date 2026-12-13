@@ -17,7 +17,7 @@ GitHub Push / Merge to main
               └──(All pass + Backend /api/health == 200)→ Netlify Production Deploy → HTTP 200 Smoke Check
 ```
 
-Non-deployment pushes (PRs and feature branches `frondendModification`, `feature/**`, `feat/**`) run `.github/workflows/ci.yml` without modifying production. Documentation-only updates on `main` skip both production deployment workflows (`paths:` filter + `netlify.toml` `ignore` rule).
+Non-deployment pushes (PRs and feature branches `frondendModification`, `feature/**`, `feat/**`) run `.github/workflows/ci.yml` without modifying production. Both PR checkout and concurrency are hardened to pin `github.event.pull_request.head.sha` (preventing exit code `128` on stale `refs/remotes/pull/<n>/merge` refs when `main` advances concurrently) and cancel superseded PR validation runs cleanly. Documentation-only updates on `main` skip both production deployment workflows (`paths:` filter + `netlify.toml` `ignore` rule).
 
 ---
 

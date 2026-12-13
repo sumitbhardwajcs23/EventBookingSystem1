@@ -2,9 +2,14 @@ name: CI
 
 on:
   push:
-    branches: [main, frondendModification, 'feature/**', 'feat/**']
+    branches: [frondendModification, 'feature/**', 'feat/**']
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-and-test:
@@ -28,6 +33,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
 
       - name: Validate deployment scripts syntax
         run: |
