@@ -15,6 +15,6 @@ export function createTestPrisma(): PrismaClient {
 
 export async function resetDatabase(prisma: PrismaClient): Promise<void> {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "bookings", "events", "users", "promotions", "newsletter_subscriptions" RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE "promotion_redemptions", "inventory_adjustments", "ticket_tiers", "bookings", "events", "users", "promotions", "newsletter_subscriptions" RESTART IDENTITY CASCADE',
   );
 }

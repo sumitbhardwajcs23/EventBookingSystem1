@@ -58,6 +58,11 @@ export function BookingCard({ booking, onRequestCancel, onViewDetails }: Booking
               <p className="text-lg font-bold text-primary-900 dark:text-white">
                 {formatCurrency(booking.totalPrice)}
               </p>
+              {booking.promoCode && booking.discountAmount ? (
+                <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                  Saved {formatCurrency(booking.discountAmount)} ({booking.promoCode})
+                </p>
+              ) : null}
             </div>
           </div>
 
@@ -74,6 +79,7 @@ export function BookingCard({ booking, onRequestCancel, onViewDetails }: Booking
               <Ticket className="h-4 w-4 shrink-0 text-slate-400" />
               <span>
                 {booking.tickets} × {formatCurrency(booking.unitPrice)}
+                {booking.ticketTierName ? ` · ${booking.ticketTierName}` : ''}
               </span>
             </p>
           </div>

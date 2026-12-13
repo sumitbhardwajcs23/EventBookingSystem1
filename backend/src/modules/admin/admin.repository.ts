@@ -95,13 +95,121 @@ export interface AdminPromotionItem {
   discountLabel: string;
   discountType: string;
   discountValue: number;
+  maxDiscount: number | null;
+  minBookingAmount: number;
   minTickets: number;
+  totalUsageLimit: number | null;
+  perUserUsageLimit: number | null;
+  applicableCategories: string[];
+  applicableCities: string[];
+  applicableEventIds: string[];
   startsAt: string | null;
   expiresAt: string | null;
   isActive: boolean;
   isDemo: boolean;
   sortOrder: number;
+  status: 'active' | 'scheduled' | 'expired' | 'inactive';
+  redemptionCount: number;
+  uniqueUsers: number;
+  totalDiscountGiven: number;
+  remainingUses: number | null;
   createdAt: string;
+}
+
+export interface AdminPromotionsOverview {
+  summary: {
+    totalOffers: number;
+    activeOffers: number;
+    scheduledOffers: number;
+    expiredOffers: number;
+    totalRedemptions: number;
+    totalDiscountGiven: number;
+  };
+  data: AdminPromotionItem[];
+}
+
+export interface PromotionRedemptionItem {
+  id: string;
+  bookingId: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  eventId: string;
+  eventName: string;
+  eventCode: string;
+  promoCode: string;
+  discountAmount: number;
+  status: string;
+  redeemedAt: string;
+  reversedAt: string | null;
+}
+
+export interface AdminPromotionRedemptionsResult {
+  promotion: AdminPromotionItem;
+  data: PromotionRedemptionItem[];
+}
+
+export interface CategoryAnalyticsFilter {
+  dateFrom?: Date;
+  dateTo?: Date;
+  category?: string;
+  city?: string;
+  status: 'all' | 'upcoming' | 'completed';
+}
+
+export interface CategoryUtilizationItem {
+  slug: string;
+  name: string;
+  totalEvents: number;
+  upcomingEvents: number;
+  completedEvents: number;
+  totalCapacity: number;
+  ticketsSold: number;
+  availableTickets: number;
+  bookingCount: number;
+  totalRevenue: number;
+  averageTicketPrice: number;
+  utilizationPercentage: number;
+  performanceStatus: 'High Demand' | 'Healthy' | 'Underutilized' | 'No Capacity';
+}
+
+export interface CategoryAnalyticsTrendPoint {
+  date: string;
+  label: string;
+  bookings: number;
+  ticketsSold: number;
+  revenue: number;
+}
+
+export interface CategoryInsightItem {
+  type:
+    | 'highest_selling'
+    | 'highest_revenue'
+    | 'most_popular'
+    | 'lowest_utilization'
+    | 'growing_category';
+  title: string;
+  description: string;
+  categorySlug: string;
+  categoryName: string;
+}
+
+export interface CategoryAnalyticsResult {
+  summary: {
+    totalEvents: number;
+    upcomingEvents: number;
+    completedEvents: number;
+    totalCapacity: number;
+    ticketsSold: number;
+    availableTickets: number;
+    bookingCount: number;
+    totalRevenue: number;
+    overallUtilization: number;
+  };
+  categories: CategoryUtilizationItem[];
+  trends: CategoryAnalyticsTrendPoint[];
+  insights: CategoryInsightItem[];
+  cities: string[];
 }
 
 export interface AdminBookingsFilter {
@@ -130,7 +238,14 @@ export interface CreatePromotionRepoInput {
   discountLabel: string;
   discountType: 'percentage' | 'fixed';
   discountValue: number;
+  maxDiscountCents?: number | null;
+  minBookingAmountCents: number;
   minTickets: number;
+  totalUsageLimit?: number | null;
+  perUserUsageLimit?: number | null;
+  applicableCategories: string[];
+  applicableCities: string[];
+  applicableEventIds: string[];
   startsAt?: Date | null;
   expiresAt?: Date | null;
   isActive: boolean;
@@ -146,7 +261,14 @@ export interface UpdatePromotionRepoInput {
   discountLabel?: string;
   discountType?: 'percentage' | 'fixed';
   discountValue?: number;
+  maxDiscountCents?: number | null;
+  minBookingAmountCents?: number;
   minTickets?: number;
+  totalUsageLimit?: number | null;
+  perUserUsageLimit?: number | null;
+  applicableCategories?: string[];
+  applicableCities?: string[];
+  applicableEventIds?: string[];
   startsAt?: Date | null;
   expiresAt?: Date | null;
   isActive?: boolean;
@@ -162,10 +284,22 @@ export interface AdminRepository {
     id: string,
     input: { role?: UserRole; isActive?: boolean },
   ): Promise<AdminUserItem | null>;
-  listPromotions(): Promise<AdminPromotionItem[]>;
-  createPromotion(input: CreatePromotionRepoInput): Promise<AdminPromotionItem>;
-  updatePromotion(id: string, input: UpdatePromotionRepoInput): Promise<AdminPromotionItem | null>;
+  listPromotions(now: Date): Promise<AdminPromotionsOverview>;
+  getPromotionRedemptions(
+    id: string,
+    now: Date,
+  ): Promise<AdminPromotionRedemptionsResult | null>;
+  createPromotion(input: CreatePromotionRepoInput, now: Date): Promise<AdminPromotionItem>;
+  updatePromotion(
+    id: string,
+    input: UpdatePromotionRepoInput,
+    now: Date,
+  ): Promise<AdminPromotionItem | null>;
   deletePromotion(id: string): Promise<boolean>;
+  getCategoryAnalytics(
+    now: Date,
+    filter: CategoryAnalyticsFilter,
+  ): Promise<CategoryAnalyticsResult>;
 }
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -210,23 +344,50 @@ function buildRevenueSeries(
   return buckets;
 }
 
-function toPromotionItem(row: {
-  id: string;
-  code: string;
-  title: string;
-  description: string;
-  badgeText: string;
-  discountLabel: string;
-  discountType: string;
-  discountValue: number;
-  minTickets: number;
-  startsAt: Date | null;
-  expiresAt: Date | null;
-  isActive: boolean;
-  isDemo: boolean;
-  sortOrder: number;
-  createdAt: Date;
-}): AdminPromotionItem {
+function computePromoStatus(
+  row: { isActive: boolean; startsAt: Date | null; expiresAt: Date | null },
+  now: Date,
+): 'active' | 'scheduled' | 'expired' | 'inactive' {
+  if (!row.isActive) return 'inactive';
+  if (row.expiresAt && row.expiresAt.getTime() < now.getTime()) return 'expired';
+  if (row.startsAt && row.startsAt.getTime() > now.getTime()) return 'scheduled';
+  return 'active';
+}
+
+function toPromotionItem(
+  row: {
+    id: string;
+    code: string;
+    title: string;
+    description: string;
+    badgeText: string;
+    discountLabel: string;
+    discountType: string;
+    discountValue: number;
+    maxDiscountCents: number | null;
+    minBookingAmountCents: number;
+    minTickets: number;
+    totalUsageLimit: number | null;
+    perUserUsageLimit: number | null;
+    applicableCategories: string[];
+    applicableCities: string[];
+    applicableEventIds: string[];
+    startsAt: Date | null;
+    expiresAt: Date | null;
+    isActive: boolean;
+    isDemo: boolean;
+    sortOrder: number;
+    createdAt: Date;
+  },
+  now: Date,
+  metrics?: { redemptionCount: number; uniqueUsers: number; totalDiscountCents: number },
+): AdminPromotionItem {
+  const redemptionCount = metrics?.redemptionCount ?? 0;
+  const uniqueUsers = metrics?.uniqueUsers ?? 0;
+  const totalDiscountGiven = Number(((metrics?.totalDiscountCents ?? 0) / 100).toFixed(2));
+  const remainingUses =
+    row.totalUsageLimit !== null ? Math.max(0, row.totalUsageLimit - redemptionCount) : null;
+
   return {
     id: row.id,
     code: row.code,
@@ -236,12 +397,24 @@ function toPromotionItem(row: {
     discountLabel: row.discountLabel,
     discountType: row.discountType,
     discountValue: row.discountValue,
+    maxDiscount: row.maxDiscountCents !== null ? Number((row.maxDiscountCents / 100).toFixed(2)) : null,
+    minBookingAmount: Number((row.minBookingAmountCents / 100).toFixed(2)),
     minTickets: row.minTickets,
+    totalUsageLimit: row.totalUsageLimit,
+    perUserUsageLimit: row.perUserUsageLimit,
+    applicableCategories: row.applicableCategories ?? [],
+    applicableCities: row.applicableCities ?? [],
+    applicableEventIds: row.applicableEventIds ?? [],
     startsAt: row.startsAt ? row.startsAt.toISOString() : null,
     expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
     isActive: row.isActive,
     isDemo: row.isDemo,
     sortOrder: row.sortOrder,
+    status: computePromoStatus(row, now),
+    redemptionCount,
+    uniqueUsers,
+    totalDiscountGiven,
+    remainingUses,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -567,14 +740,114 @@ export class PrismaAdminRepository implements AdminRepository {
     };
   }
 
-  async listPromotions(): Promise<AdminPromotionItem[]> {
-    const rows = await this.prisma.promotion.findMany({
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+  async listPromotions(now: Date): Promise<AdminPromotionsOverview> {
+    const [rows, redemptions] = await this.prisma.$transaction([
+      this.prisma.promotion.findMany({
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+      }),
+      this.prisma.promotionRedemption.findMany({
+        where: { status: 'APPLIED' },
+        select: { promotionId: true, userId: true, discountAmountCents: true },
+      }),
+    ]);
+
+    const metricsMap = new Map<
+      string,
+      { redemptionCount: number; users: Set<string>; totalDiscountCents: number }
+    >();
+    let totalRedemptions = 0;
+    let totalDiscountCents = 0;
+    for (const r of redemptions) {
+      totalRedemptions += 1;
+      totalDiscountCents += r.discountAmountCents;
+      const cur = metricsMap.get(r.promotionId) ?? {
+        redemptionCount: 0,
+        users: new Set<string>(),
+        totalDiscountCents: 0,
+      };
+      cur.redemptionCount += 1;
+      cur.users.add(r.userId);
+      cur.totalDiscountCents += r.discountAmountCents;
+      metricsMap.set(r.promotionId, cur);
+    }
+
+    const items = rows.map((row) => {
+      const m = metricsMap.get(row.id);
+      return toPromotionItem(
+        row,
+        now,
+        m
+          ? {
+              redemptionCount: m.redemptionCount,
+              uniqueUsers: m.users.size,
+              totalDiscountCents: m.totalDiscountCents,
+            }
+          : undefined,
+      );
     });
-    return rows.map(toPromotionItem);
+
+    return {
+      summary: {
+        totalOffers: items.length,
+        activeOffers: items.filter((p) => p.status === 'active').length,
+        scheduledOffers: items.filter((p) => p.status === 'scheduled').length,
+        expiredOffers: items.filter((p) => p.status === 'expired').length,
+        totalRedemptions,
+        totalDiscountGiven: Number((totalDiscountCents / 100).toFixed(2)),
+      },
+      data: items,
+    };
   }
 
-  async createPromotion(input: CreatePromotionRepoInput): Promise<AdminPromotionItem> {
+  async getPromotionRedemptions(
+    id: string,
+    now: Date,
+  ): Promise<AdminPromotionRedemptionsResult | null> {
+    const promo = await this.prisma.promotion.findUnique({ where: { id } });
+    if (!promo) return null;
+
+    const redemptions = await this.prisma.promotionRedemption.findMany({
+      where: { promotionId: id },
+      orderBy: { redeemedAt: 'desc' },
+      take: 100,
+      include: {
+        user: { select: { name: true, email: true } },
+        event: { select: { name: true, eventCode: true } },
+      },
+    });
+
+    const applied = redemptions.filter((r) => r.status === 'APPLIED');
+    const uniqueUsers = new Set(applied.map((r) => r.userId)).size;
+    const totalDiscountCents = applied.reduce((s, r) => s + r.discountAmountCents, 0);
+
+    return {
+      promotion: toPromotionItem(promo, now, {
+        redemptionCount: applied.length,
+        uniqueUsers,
+        totalDiscountCents,
+      }),
+      data: redemptions.map((r) => ({
+        id: r.id,
+        bookingId: r.bookingId,
+        userId: r.userId,
+        userName: r.user.name,
+        userEmail: r.user.email,
+        eventId: r.eventId,
+        eventName: r.event.name,
+        eventCode: r.event.eventCode,
+        promoCode: r.promoCode,
+        discountAmount: Number((r.discountAmountCents / 100).toFixed(2)),
+        status: r.status.toLowerCase(),
+        redeemedAt: r.redeemedAt.toISOString(),
+        reversedAt: r.reversedAt ? r.reversedAt.toISOString() : null,
+      })),
+    };
+  }
+
+  async createPromotion(
+    input: CreatePromotionRepoInput,
+    now: Date,
+  ): Promise<AdminPromotionItem> {
     const existing = await this.prisma.promotion.findUnique({
       where: { code: input.code },
       select: { id: true },
@@ -583,12 +856,13 @@ export class PrismaAdminRepository implements AdminRepository {
       throw new ConflictError(`Promotion code "${input.code}" already exists.`, 'PROMOTION_CODE_EXISTS');
     }
     const created = await this.prisma.promotion.create({ data: input });
-    return toPromotionItem(created);
+    return toPromotionItem(created, now);
   }
 
   async updatePromotion(
     id: string,
     input: UpdatePromotionRepoInput,
+    now: Date,
   ): Promise<AdminPromotionItem | null> {
     const existing = await this.prisma.promotion.findUnique({ where: { id }, select: { id: true } });
     if (!existing) return null;
@@ -607,7 +881,7 @@ export class PrismaAdminRepository implements AdminRepository {
       where: { id },
       data: input,
     });
-    return toPromotionItem(updated);
+    return toPromotionItem(updated, now);
   }
 
   async deletePromotion(id: string): Promise<boolean> {
@@ -615,5 +889,263 @@ export class PrismaAdminRepository implements AdminRepository {
     if (!existing) return false;
     await this.prisma.promotion.delete({ where: { id } });
     return true;
+  }
+
+  async getCategoryAnalytics(
+    now: Date,
+    filter: CategoryAnalyticsFilter,
+  ): Promise<CategoryAnalyticsResult> {
+    const eventWhere: Prisma.EventWhereInput = { deletedAt: null };
+    if (filter.category) {
+      eventWhere.category = filter.category.toLowerCase();
+    }
+    if (filter.city) {
+      eventWhere.city = { equals: filter.city, mode: 'insensitive' };
+    }
+    if (filter.status === 'upcoming') {
+      eventWhere.eventDate = { gt: now };
+    } else if (filter.status === 'completed') {
+      eventWhere.eventDate = { lte: now };
+    }
+
+    const [configuredCats, matchingEvents, cityRows] = await this.prisma.$transaction([
+      this.prisma.eventCategoryConfig.findMany({
+        orderBy: [{ sortOrder: 'asc' }, { slug: 'asc' }],
+      }),
+      this.prisma.event.findMany({
+        where: eventWhere,
+        select: {
+          id: true,
+          category: true,
+          eventDate: true,
+          priceCents: true,
+          totalSeats: true,
+          seatsAvailable: true,
+        },
+      }),
+      this.prisma.event.findMany({
+        where: { deletedAt: null, city: { not: '' } },
+        distinct: ['city'],
+        select: { city: true },
+        orderBy: { city: 'asc' },
+      }),
+    ]);
+
+    const matchingEventIds = matchingEvents.map((e) => e.id);
+    const bookingWhere: Prisma.BookingWhereInput = {
+      status: 'CONFIRMED',
+      eventId: { in: matchingEventIds },
+      ...(filter.dateFrom || filter.dateTo
+        ? {
+            bookedAt: {
+              ...(filter.dateFrom ? { gte: filter.dateFrom } : {}),
+              ...(filter.dateTo ? { lte: filter.dateTo } : {}),
+            },
+          }
+        : {}),
+    };
+
+    const confirmedBookings =
+      matchingEventIds.length > 0
+        ? await this.prisma.booking.findMany({
+            where: bookingWhere,
+            select: {
+              eventId: true,
+              tickets: true,
+              totalPriceCents: true,
+              bookedAt: true,
+            },
+          })
+        : [];
+
+    const eventCatMap = new Map(matchingEvents.map((e) => [e.id, e.category.toLowerCase()]));
+    const catNameMap = new Map(configuredCats.map((c) => [c.slug.toLowerCase(), c.name]));
+
+    const slugs = new Set<string>();
+    if (filter.category) {
+      slugs.add(filter.category.toLowerCase());
+    } else {
+      configuredCats.forEach((c) => slugs.add(c.slug.toLowerCase()));
+      matchingEvents.forEach((e) => slugs.add(e.category.toLowerCase()));
+    }
+
+    const categories: CategoryUtilizationItem[] = [];
+    for (const slug of slugs) {
+      const catEvents = matchingEvents.filter((e) => e.category.toLowerCase() === slug);
+      const totalEvents = catEvents.length;
+      const upcomingEvents = catEvents.filter((e) => e.eventDate.getTime() > now.getTime()).length;
+      const completedEvents = totalEvents - upcomingEvents;
+      const totalCapacity = catEvents.reduce((sum, e) => sum + e.totalSeats, 0);
+      const availableTickets = catEvents.reduce((sum, e) => sum + e.seatsAvailable, 0);
+      const avgPriceCents =
+        totalEvents > 0
+          ? catEvents.reduce((sum, e) => sum + e.priceCents, 0) / totalEvents
+          : 0;
+
+      const catBookings = confirmedBookings.filter((b) => eventCatMap.get(b.eventId) === slug);
+      const bookingCount = catBookings.length;
+      const ticketsSold = catBookings.reduce((sum, b) => sum + b.tickets, 0);
+      const totalRevenueCents = catBookings.reduce((sum, b) => sum + b.totalPriceCents, 0);
+
+      const utilizationPercentage =
+        totalCapacity > 0 ? Number(((ticketsSold / totalCapacity) * 100).toFixed(2)) : 0;
+      const performanceStatus: CategoryUtilizationItem['performanceStatus'] =
+        totalCapacity === 0
+          ? 'No Capacity'
+          : utilizationPercentage >= 70
+            ? 'High Demand'
+            : utilizationPercentage >= 30
+              ? 'Healthy'
+              : 'Underutilized';
+
+      categories.push({
+        slug,
+        name: catNameMap.get(slug) ?? slug.charAt(0).toUpperCase() + slug.slice(1),
+        totalEvents,
+        upcomingEvents,
+        completedEvents,
+        totalCapacity,
+        ticketsSold,
+        availableTickets,
+        bookingCount,
+        totalRevenue: Number((totalRevenueCents / 100).toFixed(2)),
+        averageTicketPrice: Number((avgPriceCents / 100).toFixed(2)),
+        utilizationPercentage,
+        performanceStatus,
+      });
+    }
+
+    const totalEvents = categories.reduce((s, c) => s + c.totalEvents, 0);
+    const upcomingEvents = categories.reduce((s, c) => s + c.upcomingEvents, 0);
+    const completedEvents = categories.reduce((s, c) => s + c.completedEvents, 0);
+    const totalCapacity = categories.reduce((s, c) => s + c.totalCapacity, 0);
+    const ticketsSold = categories.reduce((s, c) => s + c.ticketsSold, 0);
+    const availableTickets = categories.reduce((s, c) => s + c.availableTickets, 0);
+    const bookingCount = categories.reduce((s, c) => s + c.bookingCount, 0);
+    const totalRevenue = Number(
+      categories.reduce((s, c) => s + c.totalRevenue, 0).toFixed(2),
+    );
+    const overallUtilization =
+      totalCapacity > 0 ? Number(((ticketsSold / totalCapacity) * 100).toFixed(2)) : 0;
+
+    // Build trend buckets across window
+    const endDate = filter.dateTo ?? now;
+    const startDate =
+      filter.dateFrom ?? new Date(endDate.getTime() - 13 * 86400_000);
+    const totalDays = Math.max(
+      1,
+      Math.min(90, Math.ceil((endDate.getTime() - startDate.getTime()) / 86400_000) + 1),
+    );
+    const bucketCount = Math.min(totalDays, 10);
+    const bucketSpanMs = Math.max(86400_000, Math.ceil((totalDays * 86400_000) / bucketCount));
+
+    const trends: CategoryAnalyticsTrendPoint[] = Array.from({ length: bucketCount }, (_, i) => {
+      const dt = new Date(startDate.getTime() + i * bucketSpanMs);
+      return {
+        date: dt.toISOString().slice(0, 10),
+        label: dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }),
+        bookings: 0,
+        ticketsSold: 0,
+        revenue: 0,
+      };
+    });
+
+    for (const b of confirmedBookings) {
+      const offset = b.bookedAt.getTime() - startDate.getTime();
+      const idx = Math.min(Math.max(Math.floor(offset / bucketSpanMs), 0), bucketCount - 1);
+      const pt = trends[idx];
+      if (pt) {
+        pt.bookings += 1;
+        pt.ticketsSold += b.tickets;
+        pt.revenue = Number((pt.revenue + b.totalPriceCents / 100).toFixed(2));
+      }
+    }
+
+    // Data-verified insights (never fabricated when empty)
+    const insights: CategoryInsightItem[] = [];
+    const activeCats = categories.filter((c) => c.totalEvents > 0);
+    const withSales = activeCats.filter((c) => c.ticketsSold > 0);
+    if (withSales.length > 0) {
+      const topSelling = [...withSales].sort((a, b) => b.ticketsSold - a.ticketsSold)[0]!;
+      insights.push({
+        type: 'highest_selling',
+        title: 'Highest Ticket-Selling Category',
+        description: `${topSelling.name} leads with ${topSelling.ticketsSold} ticket(s) sold.`,
+        categorySlug: topSelling.slug,
+        categoryName: topSelling.name,
+      });
+
+      const topRevenue = [...withSales].sort((a, b) => b.totalRevenue - a.totalRevenue)[0]!;
+      insights.push({
+        type: 'highest_revenue',
+        title: 'Highest Revenue Category',
+        description: `${topRevenue.name} generated ₹${topRevenue.totalRevenue.toLocaleString('en-IN')} in confirmed revenue.`,
+        categorySlug: topRevenue.slug,
+        categoryName: topRevenue.name,
+      });
+
+      const mostPopular = [...withSales].sort((a, b) => b.bookingCount - a.bookingCount)[0]!;
+      insights.push({
+        type: 'most_popular',
+        title: 'Most Popular Category',
+        description: `${mostPopular.name} recorded ${mostPopular.bookingCount} confirmed booking(s).`,
+        categorySlug: mostPopular.slug,
+        categoryName: mostPopular.name,
+      });
+    }
+
+    const withCapacity = activeCats.filter((c) => c.totalCapacity > 0);
+    if (withCapacity.length > 0 && bookingCount > 0) {
+      const lowest = [...withCapacity].sort(
+        (a, b) => a.utilizationPercentage - b.utilizationPercentage,
+      )[0]!;
+      insights.push({
+        type: 'lowest_utilization',
+        title: 'Lowest Utilization Category',
+        description: `${lowest.name} is currently at ${lowest.utilizationPercentage}% capacity utilization.`,
+        categorySlug: lowest.slug,
+        categoryName: lowest.name,
+      });
+    }
+
+    const midTime = startDate.getTime() + (endDate.getTime() - startDate.getTime()) / 2;
+    const growthCandidates = activeCats
+      .map((cat) => {
+        const catBks = confirmedBookings.filter((b) => eventCatMap.get(b.eventId) === cat.slug);
+        const firstHalf = catBks.filter((b) => b.bookedAt.getTime() < midTime).length;
+        const secondHalf = catBks.filter((b) => b.bookedAt.getTime() >= midTime).length;
+        return { cat, delta: secondHalf - firstHalf, secondHalf };
+      })
+      .filter((x) => x.delta > 0 && x.secondHalf > 0)
+      .sort((a, b) => b.delta - a.delta);
+
+    if (growthCandidates.length > 0 && confirmedBookings.some((b) => b.bookedAt.getTime() < midTime)) {
+      const topGrower = growthCandidates[0]!;
+      insights.push({
+        type: 'growing_category',
+        title: 'Rising Booking Momentum',
+        description: `${topGrower.cat.name} gained +${topGrower.delta} booking(s) in the second half of the selected window.`,
+        categorySlug: topGrower.cat.slug,
+        categoryName: topGrower.cat.name,
+      });
+    }
+
+    return {
+      summary: {
+        totalEvents,
+        upcomingEvents,
+        completedEvents,
+        totalCapacity,
+        ticketsSold,
+        availableTickets,
+        bookingCount,
+        totalRevenue,
+        overallUtilization,
+      },
+      categories,
+      trends,
+      insights,
+      cities: cityRows.map((c) => c.city),
+    };
   }
 }

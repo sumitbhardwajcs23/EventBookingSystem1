@@ -7,6 +7,9 @@ import type {
   BookingItem,
   CategoryItem,
   EventItem,
+  InventoryAdjustmentItem,
+  PromotionRedemptionItem,
+  TicketTierItem,
   UserProfile,
 } from '../types/api';
 
@@ -44,15 +47,27 @@ const defaultPromotions = (): AdminPromotionItem[] => [
     title: 'Early Bird Tickets',
     description: 'Demo promotion showcasing early-access tier allocation.',
     badgeText: 'EARLY BIRD',
-    discountLabel: 'Demo Offer · Limited Allocation',
+    discountLabel: '15% OFF (up to ₹400)',
     discountType: 'percentage',
     discountValue: 15,
+    maxDiscount: 400,
+    minBookingAmount: 500,
     minTickets: 1,
+    totalUsageLimit: 100,
+    perUserUsageLimit: 2,
+    applicableCategories: [],
+    applicableCities: [],
+    applicableEventIds: [],
     startsAt: null,
     expiresAt: null,
     isActive: true,
     isDemo: true,
     sortOrder: 1,
+    status: 'active',
+    redemptionCount: 1,
+    uniqueUsers: 1,
+    totalDiscountGiven: 300,
+    remainingUses: 99,
   },
   {
     id: 'p2222222-2222-4222-8222-222222222222',
@@ -60,15 +75,93 @@ const defaultPromotions = (): AdminPromotionItem[] => [
     title: 'Group Booking Privilege',
     description: 'Reserve 4 or more consecutive seats together.',
     badgeText: 'GROUP BOOKING',
-    discountLabel: 'Demo Offer · 4+ Tickets',
+    discountLabel: '10% OFF · 4+ Tickets',
     discountType: 'percentage',
     discountValue: 10,
+    maxDiscount: null,
+    minBookingAmount: 0,
     minTickets: 4,
+    totalUsageLimit: null,
+    perUserUsageLimit: null,
+    applicableCategories: [],
+    applicableCities: [],
+    applicableEventIds: [],
     startsAt: null,
     expiresAt: null,
     isActive: true,
     isDemo: true,
     sortOrder: 2,
+    status: 'active',
+    redemptionCount: 0,
+    uniqueUsers: 0,
+    totalDiscountGiven: 0,
+    remainingUses: null,
+  },
+];
+
+const defaultTiers = (): TicketTierItem[] => [
+  {
+    id: 't1111111-1111-4111-8111-111111111111',
+    eventId: 'e1111111-1111-4111-8111-111111111111',
+    name: 'General Admission',
+    description: 'Standard stadium access',
+    price: 1499,
+    totalQuantity: 150,
+    availableQuantity: 107,
+    soldQuantity: 43,
+    reservedQuantity: 0,
+    saleStartsAt: null,
+    saleEndsAt: null,
+    isActive: true,
+    sortOrder: 1,
+  },
+  {
+    id: 't2222222-2222-4222-8222-222222222222',
+    eventId: 'e1111111-1111-4111-8111-111111111111',
+    name: 'VIP Lounge',
+    description: 'Front-row viewing & hospitality',
+    price: 2999,
+    totalQuantity: 50,
+    availableQuantity: 30,
+    soldQuantity: 20,
+    reservedQuantity: 0,
+    saleStartsAt: null,
+    saleEndsAt: null,
+    isActive: true,
+    sortOrder: 2,
+  },
+];
+
+const defaultAdjustments = (): InventoryAdjustmentItem[] => [
+  {
+    id: 'a1111111-1111-4111-8111-111111111111',
+    eventId: 'e1111111-1111-4111-8111-111111111111',
+    ticketTierId: 't1111111-1111-4111-8111-111111111111',
+    ticketTierName: 'General Admission',
+    actorId: mockAdminUser.id,
+    actorName: mockAdminUser.name,
+    deltaQuantity: 150,
+    previousTotal: 0,
+    newTotal: 150,
+    reason: 'Initial allocation',
+    createdAt: new Date(Date.now() - 2 * 86400_000).toISOString(),
+  },
+];
+
+const defaultRedemptions = (): Array<PromotionRedemptionItem & { promotionId: string }> => [
+  {
+    id: 'r1111111-1111-4111-8111-111111111111',
+    promotionId: 'p1111111-1111-4111-8111-111111111111',
+    bookingId: 'b1111111-1111-4111-8111-111111111111',
+    userId: mockRegularUser.id,
+    userName: mockRegularUser.name,
+    userEmail: mockRegularUser.email,
+    eventId: 'e1111111-1111-4111-8111-111111111111',
+    eventName: 'Indie Rock Night',
+    discountAmount: 300,
+    status: 'APPLIED',
+    redeemedAt: new Date(Date.now() - 86400_000).toISOString(),
+    reversedAt: null,
   },
 ];
 
@@ -263,6 +356,9 @@ export const mockDb = {
   bookings: defaultBookings(),
   categories: defaultCategories(),
   promotions: defaultPromotions(),
+  tiers: defaultTiers(),
+  adjustments: defaultAdjustments(),
+  redemptions: defaultRedemptions(),
   users: defaultUsers(),
   newsletterEmails: new Set<string>(),
 };
@@ -272,6 +368,9 @@ export function resetMockDb(): void {
   mockDb.bookings = defaultBookings();
   mockDb.categories = defaultCategories();
   mockDb.promotions = defaultPromotions();
+  mockDb.tiers = defaultTiers();
+  mockDb.adjustments = defaultAdjustments();
+  mockDb.redemptions = defaultRedemptions();
   mockDb.users = defaultUsers();
   mockDb.newsletterEmails = new Set<string>();
 }
@@ -486,6 +585,18 @@ export const handlers = [
     });
   }),
 
+  http.get(`${API_BASE}/events/:id/tiers`, ({ params }) => {
+    const ev = mockDb.events.find((e) => e.id === params.id);
+    if (!ev) {
+      return HttpResponse.json(
+        { error: { code: 'EVENT_NOT_FOUND', message: 'Event not found', details: [] } },
+        { status: 404 },
+      );
+    }
+    const tiers = mockDb.tiers.filter((t) => t.eventId === params.id && t.isActive);
+    return HttpResponse.json({ data: tiers });
+  }),
+
   http.get(`${API_BASE}/events/:id`, ({ params }) => {
     const ev = mockDb.events.find((e) => e.id === params.id);
     if (!ev) {
@@ -497,14 +608,121 @@ export const handlers = [
     return HttpResponse.json(ev);
   }),
 
+  http.post(`${API_BASE}/promotions/validate`, async ({ request }) => {
+    const body = (await request.json()) as {
+      code: string;
+      eventId: string;
+      tickets: number;
+      ticketTierId?: string;
+    };
+    const ev = mockDb.events.find((e) => e.id === body.eventId);
+    if (!ev) {
+      return HttpResponse.json(
+        { error: { code: 'EVENT_NOT_FOUND', message: 'Event not found', details: [] } },
+        { status: 404 },
+      );
+    }
+    const promo = mockDb.promotions.find(
+      (p) => p.code.toLowerCase() === body.code.trim().toLowerCase(),
+    );
+    if (!promo) {
+      return HttpResponse.json(
+        { error: { code: 'INVALID_PROMO_CODE', message: 'Invalid promo code.', details: [] } },
+        { status: 404 },
+      );
+    }
+    if (!promo.isActive) {
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'PROMO_INACTIVE',
+            message: 'This offer is currently inactive.',
+            details: [],
+          },
+        },
+        { status: 409 },
+      );
+    }
+    if (promo.expiresAt && new Date(promo.expiresAt).getTime() < Date.now()) {
+      return HttpResponse.json(
+        { error: { code: 'PROMO_EXPIRED', message: 'Offer expired.', details: [] } },
+        { status: 409 },
+      );
+    }
+    if (body.tickets < promo.minTickets) {
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'PROMO_MIN_TICKETS',
+            message: `Minimum ${promo.minTickets} ticket(s) required for this offer.`,
+            details: [],
+          },
+        },
+        { status: 409 },
+      );
+    }
+    const tier = body.ticketTierId ? mockDb.tiers.find((t) => t.id === body.ticketTierId) : null;
+    const unitPrice = tier ? tier.price : ev.ticketPrice;
+    const subtotal = unitPrice * body.tickets;
+    if (subtotal < promo.minBookingAmount) {
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'PROMO_MIN_AMOUNT',
+            message: 'Minimum booking amount not met.',
+            details: [],
+          },
+        },
+        { status: 409 },
+      );
+    }
+    let discountAmount =
+      promo.discountType === 'fixed'
+        ? promo.discountValue
+        : Number(((subtotal * promo.discountValue) / 100).toFixed(2));
+    if (promo.maxDiscount !== null && promo.maxDiscount !== undefined) {
+      discountAmount = Math.min(discountAmount, promo.maxDiscount);
+    }
+    discountAmount = Math.min(discountAmount, subtotal);
+    const finalTotal = Number(Math.max(0, subtotal - discountAmount).toFixed(2));
+
+    return HttpResponse.json({
+      valid: true,
+      promotionId: promo.id,
+      promoCode: promo.code,
+      title: promo.title,
+      discountType: promo.discountType,
+      discountValue: promo.discountValue,
+      subtotal,
+      discountAmount,
+      finalTotal,
+      message: 'Promo code applied successfully.',
+    });
+  }),
+
   http.post(`${API_BASE}/events/:id/book`, async ({ params, request }) => {
-    const body = (await request.json()) as { tickets: number };
+    const body = (await request.json()) as {
+      tickets: number;
+      ticketTierId?: string;
+      promoCode?: string;
+    };
     const event = mockDb.events.find((e) => e.id === params.id);
     if (!event) {
       return HttpResponse.json(
         { error: { code: 'EVENT_NOT_FOUND', message: 'Not found', details: [] } },
         { status: 404 },
       );
+    }
+    const tier = body.ticketTierId ? mockDb.tiers.find((t) => t.id === body.ticketTierId) : null;
+    if (tier) {
+      if (!tier.isActive || tier.availableQuantity < body.tickets) {
+        return HttpResponse.json(
+          { error: { code: 'INSUFFICIENT_SEATS', message: 'Not enough tier seats', details: [] } },
+          { status: 409 },
+        );
+      }
+      tier.availableQuantity -= body.tickets;
+      tier.soldQuantity += body.tickets;
     }
     if (event.seatsAvailable < body.tickets) {
       return HttpResponse.json(
@@ -514,6 +732,29 @@ export const handlers = [
     }
     event.seatsAvailable -= body.tickets;
     event.seatsSold = (event.seatsSold ?? 0) + body.tickets;
+    const unitPrice = tier ? tier.price : event.ticketPrice;
+    const subtotal = unitPrice * body.tickets;
+    let discountAmount = 0;
+    let appliedPromoCode: string | null = null;
+    if (body.promoCode) {
+      const promo = mockDb.promotions.find(
+        (p) => p.code.toLowerCase() === body.promoCode!.trim().toLowerCase() && p.isActive,
+      );
+      if (promo) {
+        appliedPromoCode = promo.code;
+        discountAmount =
+          promo.discountType === 'fixed'
+            ? promo.discountValue
+            : Number(((subtotal * promo.discountValue) / 100).toFixed(2));
+        if (promo.maxDiscount !== null && promo.maxDiscount !== undefined) {
+          discountAmount = Math.min(discountAmount, promo.maxDiscount);
+        }
+        discountAmount = Math.min(discountAmount, subtotal);
+        promo.redemptionCount = (promo.redemptionCount ?? 0) + 1;
+        promo.totalDiscountGiven = (promo.totalDiscountGiven ?? 0) + discountAmount;
+      }
+    }
+    const totalPrice = Number(Math.max(0, subtotal - discountAmount).toFixed(2));
     const booking: BookingItem = {
       id: `b-${Date.now()}`,
       eventId: event.id,
@@ -523,9 +764,14 @@ export const handlers = [
         eventDate: event.eventDate,
         eventCode: event.eventCode,
       },
+      ticketTierId: tier?.id ?? null,
+      ticketTierName: tier?.name ?? null,
+      promoCode: appliedPromoCode,
       tickets: body.tickets,
-      unitPrice: event.ticketPrice,
-      totalPrice: event.ticketPrice * body.tickets,
+      unitPrice,
+      subtotal,
+      discountAmount,
+      totalPrice,
       bookedAt: new Date().toISOString(),
       status: 'confirmed',
       cancelledAt: null,
@@ -756,7 +1002,42 @@ export const handlers = [
   }),
 
   http.get(`${API_BASE}/admin/promotions`, () => {
-    return HttpResponse.json({ data: mockDb.promotions });
+    const activeOffers = mockDb.promotions.filter((p) => p.status === 'active' || p.isActive).length;
+    const scheduledOffers = mockDb.promotions.filter((p) => p.status === 'scheduled').length;
+    const expiredOffers = mockDb.promotions.filter((p) => p.status === 'expired').length;
+    const totalRedemptions = mockDb.promotions.reduce(
+      (sum, p) => sum + (p.redemptionCount ?? 0),
+      0,
+    );
+    const totalDiscountGiven = mockDb.promotions.reduce(
+      (sum, p) => sum + (p.totalDiscountGiven ?? 0),
+      0,
+    );
+    return HttpResponse.json({
+      summary: {
+        totalOffers: mockDb.promotions.length,
+        activeOffers,
+        scheduledOffers,
+        expiredOffers,
+        totalRedemptions,
+        totalDiscountGiven,
+      },
+      data: mockDb.promotions,
+    });
+  }),
+
+  http.get(`${API_BASE}/admin/promotions/:id/redemptions`, ({ params }) => {
+    const promo = mockDb.promotions.find((p) => p.id === params.id);
+    if (!promo) {
+      return HttpResponse.json(
+        { error: { code: 'PROMOTION_NOT_FOUND', message: 'Not found', details: [] } },
+        { status: 404 },
+      );
+    }
+    return HttpResponse.json({
+      promotion: promo,
+      data: mockDb.redemptions.filter((r) => r.promotionId === promo.id),
+    });
   }),
 
   http.post(`${API_BASE}/admin/promotions`, async ({ request }) => {
@@ -776,15 +1057,360 @@ export const handlers = [
       discountLabel: body.discountLabel,
       discountType: body.discountType ?? 'percentage',
       discountValue: body.discountValue ?? 0,
+      maxDiscount: body.maxDiscount ?? null,
+      minBookingAmount: body.minBookingAmount ?? 0,
       minTickets: body.minTickets ?? 1,
+      totalUsageLimit: body.totalUsageLimit ?? null,
+      perUserUsageLimit: body.perUserUsageLimit ?? null,
+      applicableCategories: body.applicableCategories ?? [],
+      applicableCities: body.applicableCities ?? [],
+      applicableEventIds: body.applicableEventIds ?? [],
       startsAt: body.startsAt ?? null,
       expiresAt: body.expiresAt ?? null,
       isActive: body.isActive ?? true,
       isDemo: body.isDemo ?? false,
       sortOrder: body.sortOrder ?? 10,
+      status: body.isActive === false ? 'inactive' : 'active',
+      redemptionCount: 0,
+      uniqueUsers: 0,
+      totalDiscountGiven: 0,
+      remainingUses: body.totalUsageLimit ?? null,
     };
     mockDb.promotions.push(created);
     return HttpResponse.json(created, { status: 201 });
+  }),
+
+  http.get(`${API_BASE}/admin/inventory`, ({ request }) => {
+    const url = new URL(request.url);
+    const eventId = url.searchParams.get('eventId') ?? '';
+    const relevantTiers = eventId
+      ? mockDb.tiers.filter((t) => t.eventId === eventId)
+      : mockDb.tiers;
+    const relevantAdjustments = eventId
+      ? mockDb.adjustments.filter((a) => a.eventId === eventId)
+      : mockDb.adjustments;
+    const totalTickets = relevantTiers.reduce((s, t) => s + t.totalQuantity, 0);
+    const soldTickets = relevantTiers.reduce((s, t) => s + t.soldQuantity, 0);
+    const availableTickets = relevantTiers.reduce((s, t) => s + t.availableQuantity, 0);
+    const reservedTickets = relevantTiers.reduce((s, t) => s + t.reservedQuantity, 0);
+    const utilizationPercentage =
+      totalTickets > 0 ? Number(((soldTickets / totalTickets) * 100).toFixed(1)) : 0;
+
+    return HttpResponse.json({
+      summary: {
+        totalTickets,
+        soldTickets,
+        availableTickets,
+        reservedTickets,
+        cancelledTickets: mockDb.bookings.filter((b) => b.status === 'cancelled').length,
+        utilizationPercentage,
+      },
+      events: mockDb.events.map((ev) => ({
+        id: ev.id,
+        eventCode: ev.eventCode,
+        name: ev.name,
+        category: ev.category,
+        city: ev.city,
+        eventDate: ev.eventDate,
+        ticketPrice: ev.ticketPrice,
+        totalSeats: ev.totalSeats,
+        seatsAvailable: ev.seatsAvailable,
+        tierCount: mockDb.tiers.filter((t) => t.eventId === ev.id).length,
+      })),
+      tiers: relevantTiers,
+      adjustments: relevantAdjustments,
+    });
+  }),
+
+  http.post(`${API_BASE}/admin/inventory/tiers`, async ({ request }) => {
+    const body = (await request.json()) as {
+      eventId: string;
+      name: string;
+      description?: string;
+      price: number;
+      totalQuantity: number;
+      isActive?: boolean;
+      sortOrder?: number;
+      reason?: string;
+    };
+    const created: TicketTierItem = {
+      id: `t-${Date.now()}`,
+      eventId: body.eventId,
+      name: body.name,
+      description: body.description ?? '',
+      price: body.price,
+      totalQuantity: body.totalQuantity,
+      availableQuantity: body.totalQuantity,
+      soldQuantity: 0,
+      reservedQuantity: 0,
+      saleStartsAt: null,
+      saleEndsAt: null,
+      isActive: body.isActive ?? true,
+      sortOrder: body.sortOrder ?? 10,
+    };
+    mockDb.tiers.push(created);
+    mockDb.adjustments.unshift({
+      id: `a-${Date.now()}`,
+      eventId: body.eventId,
+      ticketTierId: created.id,
+      ticketTierName: created.name,
+      actorId: mockAdminUser.id,
+      actorName: mockAdminUser.name,
+      deltaQuantity: body.totalQuantity,
+      previousTotal: 0,
+      newTotal: body.totalQuantity,
+      reason: body.reason ?? 'Created ticket category',
+      createdAt: new Date().toISOString(),
+    });
+    return HttpResponse.json(created, { status: 201 });
+  }),
+
+  http.patch(`${API_BASE}/admin/inventory/tiers/:tierId`, async ({ params, request }) => {
+    const body = (await request.json()) as {
+      name?: string;
+      description?: string;
+      price?: number;
+      totalQuantity?: number;
+      deltaQuantity?: number;
+      isActive?: boolean;
+      reason?: string;
+    };
+    const tier = mockDb.tiers.find((t) => t.id === params.tierId);
+    if (!tier) {
+      return HttpResponse.json(
+        { error: { code: 'TIER_NOT_FOUND', message: 'Not found', details: [] } },
+        { status: 404 },
+      );
+    }
+    const previousTotal = tier.totalQuantity;
+    const nextTotal =
+      body.totalQuantity !== undefined
+        ? body.totalQuantity
+        : body.deltaQuantity !== undefined
+          ? tier.totalQuantity + body.deltaQuantity
+          : tier.totalQuantity;
+    if (nextTotal < tier.soldQuantity) {
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'INVALID_INVENTORY_ADJUSTMENT',
+            message: 'Cannot reduce inventory below sold quantity.',
+            details: [],
+          },
+        },
+        { status: 409 },
+      );
+    }
+    const delta = nextTotal - previousTotal;
+    if (body.name !== undefined) tier.name = body.name;
+    if (body.description !== undefined) tier.description = body.description;
+    if (body.price !== undefined) tier.price = body.price;
+    if (body.isActive !== undefined) tier.isActive = body.isActive;
+    tier.totalQuantity = nextTotal;
+    tier.availableQuantity = Math.max(0, nextTotal - tier.soldQuantity);
+    if (delta !== 0) {
+      mockDb.adjustments.unshift({
+        id: `a-${Date.now()}`,
+        eventId: tier.eventId,
+        ticketTierId: tier.id,
+        ticketTierName: tier.name,
+        actorId: mockAdminUser.id,
+        actorName: mockAdminUser.name,
+        deltaQuantity: delta,
+        previousTotal,
+        newTotal: nextTotal,
+        reason: body.reason ?? 'Admin adjustment',
+        createdAt: new Date().toISOString(),
+      });
+    }
+    return HttpResponse.json(tier);
+  }),
+
+  http.delete(`${API_BASE}/admin/inventory/tiers/:tierId`, ({ params }) => {
+    const tier = mockDb.tiers.find((t) => t.id === params.tierId);
+    if (!tier) {
+      return HttpResponse.json(
+        { error: { code: 'TIER_NOT_FOUND', message: 'Not found', details: [] } },
+        { status: 404 },
+      );
+    }
+    if (tier.soldQuantity > 0) {
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'TIER_HAS_SALES',
+            message: 'Sold tickets cannot be silently deleted.',
+            details: [],
+          },
+        },
+        { status: 409 },
+      );
+    }
+    mockDb.tiers = mockDb.tiers.filter((t) => t.id !== params.tierId);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  http.get(`${API_BASE}/admin/analytics/categories`, ({ request }) => {
+    const url = new URL(request.url);
+    const category = url.searchParams.get('category') ?? '';
+    const city = url.searchParams.get('city')?.toLowerCase() ?? '';
+    const status = url.searchParams.get('status') ?? 'all';
+    const dateFrom = url.searchParams.get('dateFrom');
+    const dateTo = url.searchParams.get('dateTo');
+    const nowMs = Date.now();
+
+    const filteredEvents = mockDb.events.filter((ev) => {
+      if (category && ev.category !== category) return false;
+      if (city && ev.city.toLowerCase() !== city) return false;
+      const evMs = new Date(ev.eventDate).getTime();
+      if (status === 'upcoming' && evMs <= nowMs) return false;
+      if (status === 'completed' && evMs > nowMs) return false;
+      if (dateFrom && evMs < new Date(dateFrom).getTime()) return false;
+      if (dateTo && evMs > new Date(dateTo).getTime()) return false;
+      return true;
+    });
+
+    const catMap = new Map<
+      string,
+      {
+        slug: string;
+        name: string;
+        totalEvents: number;
+        upcomingEvents: number;
+        completedEvents: number;
+        totalCapacity: number;
+        ticketsSold: number;
+        availableTickets: number;
+        bookingCount: number;
+        totalRevenue: number;
+        priceSum: number;
+      }
+    >();
+
+    for (const c of mockDb.categories) {
+      if (!category || c.slug === category) {
+        catMap.set(c.slug, {
+          slug: c.slug,
+          name: c.name,
+          totalEvents: 0,
+          upcomingEvents: 0,
+          completedEvents: 0,
+          totalCapacity: 0,
+          ticketsSold: 0,
+          availableTickets: 0,
+          bookingCount: 0,
+          totalRevenue: 0,
+          priceSum: 0,
+        });
+      }
+    }
+
+    for (const ev of filteredEvents) {
+      const bucket = catMap.get(ev.category) ?? {
+        slug: ev.category,
+        name: ev.category,
+        totalEvents: 0,
+        upcomingEvents: 0,
+        completedEvents: 0,
+        totalCapacity: 0,
+        ticketsSold: 0,
+        availableTickets: 0,
+        bookingCount: 0,
+        totalRevenue: 0,
+        priceSum: 0,
+      };
+      bucket.totalEvents += 1;
+      if (new Date(ev.eventDate).getTime() > nowMs) bucket.upcomingEvents += 1;
+      else bucket.completedEvents += 1;
+      bucket.totalCapacity += ev.totalSeats;
+      bucket.availableTickets += ev.seatsAvailable;
+      bucket.priceSum += ev.ticketPrice;
+      const evBookings = mockDb.bookings.filter(
+        (b) => b.eventId === ev.id && b.status === 'confirmed',
+      );
+      const soldFromBookings = evBookings.reduce((s, b) => s + b.tickets, 0);
+      const sold = soldFromBookings > 0 ? soldFromBookings : Math.max(0, ev.totalSeats - ev.seatsAvailable);
+      const rev =
+        evBookings.reduce((s, b) => s + b.totalPrice, 0) ||
+        sold * ev.ticketPrice;
+      bucket.ticketsSold += sold;
+      bucket.bookingCount += evBookings.length;
+      bucket.totalRevenue += rev;
+      catMap.set(ev.category, bucket);
+    }
+
+    const categories = Array.from(catMap.values()).map((b) => {
+      const utilizationPercentage =
+        b.totalCapacity > 0
+          ? Number(Math.min(100, (b.ticketsSold / b.totalCapacity) * 100).toFixed(1))
+          : 0;
+      const performanceStatus =
+        b.totalCapacity === 0
+          ? 'No Capacity'
+          : utilizationPercentage >= 75
+            ? 'High Demand'
+            : utilizationPercentage >= 35
+              ? 'Healthy'
+              : 'Needs Promotion';
+      return {
+        slug: b.slug,
+        name: b.name,
+        totalEvents: b.totalEvents,
+        upcomingEvents: b.upcomingEvents,
+        completedEvents: b.completedEvents,
+        totalCapacity: b.totalCapacity,
+        ticketsSold: b.ticketsSold,
+        availableTickets: b.availableTickets,
+        bookingCount: b.bookingCount,
+        totalRevenue: b.totalRevenue,
+        averageTicketPrice: b.totalEvents > 0 ? Math.round(b.priceSum / b.totalEvents) : 0,
+        utilizationPercentage,
+        performanceStatus,
+      };
+    });
+
+    const totalCapacity = categories.reduce((s, c) => s + c.totalCapacity, 0);
+    const ticketsSold = categories.reduce((s, c) => s + c.ticketsSold, 0);
+    const topRev = [...categories].sort((a, b) => b.totalRevenue - a.totalRevenue)[0];
+    const insights =
+      topRev && topRev.totalRevenue > 0
+        ? [
+            {
+              type: 'top_revenue',
+              title: 'Highest Revenue Category',
+              description: `${topRev.name} generated ${topRev.totalRevenue} across ${topRev.totalEvents} events.`,
+              categorySlug: topRev.slug,
+              categoryName: topRev.name,
+            },
+          ]
+        : [];
+
+    return HttpResponse.json({
+      summary: {
+        totalEvents: filteredEvents.length,
+        upcomingEvents: filteredEvents.filter((e) => new Date(e.eventDate).getTime() > nowMs).length,
+        completedEvents: filteredEvents.filter((e) => new Date(e.eventDate).getTime() <= nowMs).length,
+        totalCapacity,
+        ticketsSold,
+        availableTickets: categories.reduce((s, c) => s + c.availableTickets, 0),
+        bookingCount: categories.reduce((s, c) => s + c.bookingCount, 0),
+        totalRevenue: categories.reduce((s, c) => s + c.totalRevenue, 0),
+        overallUtilization:
+          totalCapacity > 0 ? Number(((ticketsSold / totalCapacity) * 100).toFixed(1)) : 0,
+      },
+      categories,
+      trends: [
+        {
+          date: new Date().toISOString().slice(0, 10),
+          label: 'Today',
+          bookings: mockDb.bookings.filter((b) => b.status === 'confirmed').length,
+          ticketsSold,
+          revenue: categories.reduce((s, c) => s + c.totalRevenue, 0),
+        },
+      ],
+      insights,
+      cities: Array.from(new Set(mockDb.events.map((e) => e.city).filter(Boolean))).sort(),
+    });
   }),
 
   http.patch(`${API_BASE}/admin/promotions/:id`, async ({ params, request }) => {

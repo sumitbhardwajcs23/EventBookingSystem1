@@ -528,7 +528,7 @@ export function AdminOverviewPage() {
                   Ticket Inventory
                 </h2>
                 <Link
-                  to="/admin/reports"
+                  to="/admin/inventory"
                   className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
                 >
                   View All →

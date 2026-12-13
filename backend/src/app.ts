@@ -56,10 +56,14 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use('/api/categories', createCategoriesRouter(container.categoriesController));
   app.use(
     '/api/events',
-    createEventsRouter(container.eventsController, container.bookingsController),
+    createEventsRouter(
+      container.eventsController,
+      container.bookingsController,
+      container.inventoryController,
+    ),
   );
   app.use('/api/bookings', createBookingsRouter(container.bookingsController));
-  app.use('/api/admin', createAdminRouter(container.adminController));
+  app.use('/api/admin', createAdminRouter(container.adminController, container.inventoryController));
   app.use('/api/promotions', createPromotionsRouter(container.promotionsController));
   app.use('/api/newsletter', createNewsletterRouter(container.newsletterController));
 

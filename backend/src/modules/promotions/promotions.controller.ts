@@ -12,4 +12,16 @@ export class PromotionsController {
       next(err);
     }
   };
+
+  validate = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const result = await this.promotionsService.validatePromoCode(
+        req.user?.userId,
+        req.body as { code: string; eventId: string; tickets: number; ticketTierId?: string },
+      );
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  };
 }

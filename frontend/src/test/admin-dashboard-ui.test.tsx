@@ -66,7 +66,7 @@ describe('StagePass Admin Dashboard UI', () => {
     expect(screen.getByText(/registered users/i)).toBeInTheDocument();
     expect(screen.getByTestId('revenue-chart-svg')).toBeInTheDocument();
     expect(screen.getByText(/top events/i)).toBeInTheDocument();
-    expect(screen.getByText(/ticket inventory/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /ticket inventory/i })).toBeInTheDocument();
     expect(screen.getByText(/quick actions/i)).toBeInTheDocument();
     expect(screen.getByText(/system online/i)).toBeInTheDocument();
 

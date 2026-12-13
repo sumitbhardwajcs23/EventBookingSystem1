@@ -4,13 +4,40 @@ import type { BookingStatus, PaginatedResult, UserRole } from '../../domain/type
 import type {
   AdminBookingItem,
   AdminPromotionItem,
+  AdminPromotionRedemptionsResult,
+  AdminPromotionsOverview,
   AdminRepository,
   AdminStats,
   AdminUserItem,
-  CreatePromotionRepoInput,
+  CategoryAnalyticsFilter,
+  CategoryAnalyticsResult,
   StatsRange,
-  UpdatePromotionRepoInput,
 } from './admin.repository';
+
+export interface CreatePromotionServiceInput {
+  code: string;
+  title: string;
+  description: string;
+  badgeText: string;
+  discountLabel: string;
+  discountType: 'percentage' | 'fixed';
+  discountValue: number;
+  maxDiscount?: number | null;
+  minBookingAmount: number;
+  minTickets: number;
+  totalUsageLimit?: number | null;
+  perUserUsageLimit?: number | null;
+  applicableCategories: string[];
+  applicableCities: string[];
+  applicableEventIds: string[];
+  startsAt?: Date | null;
+  expiresAt?: Date | null;
+  isActive: boolean;
+  isDemo: boolean;
+  sortOrder: number;
+}
+
+export type UpdatePromotionServiceInput = Partial<CreatePromotionServiceInput>;
 
 export class AdminService {
   constructor(
@@ -86,17 +113,89 @@ export class AdminService {
     return updated;
   }
 
-  async listPromotions(): Promise<{ data: AdminPromotionItem[] }> {
-    const data = await this.adminRepository.listPromotions();
-    return { data };
+  async listPromotions(): Promise<AdminPromotionsOverview> {
+    return this.adminRepository.listPromotions(this.clock.now());
   }
 
-  async createPromotion(input: CreatePromotionRepoInput): Promise<AdminPromotionItem> {
-    return this.adminRepository.createPromotion(input);
+  async getPromotionRedemptions(id: string): Promise<AdminPromotionRedemptionsResult> {
+    const res = await this.adminRepository.getPromotionRedemptions(id, this.clock.now());
+    if (!res) {
+      throw new NotFoundError('Promotion not found.', 'PROMOTION_NOT_FOUND');
+    }
+    return res;
   }
 
-  async updatePromotion(id: string, input: UpdatePromotionRepoInput): Promise<AdminPromotionItem> {
-    const updated = await this.adminRepository.updatePromotion(id, input);
+  async createPromotion(input: CreatePromotionServiceInput): Promise<AdminPromotionItem> {
+    return this.adminRepository.createPromotion(
+      {
+        code: input.code,
+        title: input.title,
+        description: input.description,
+        badgeText: input.badgeText,
+        discountLabel: input.discountLabel,
+        discountType: input.discountType,
+        discountValue: input.discountValue,
+        maxDiscountCents:
+          input.maxDiscount !== undefined && input.maxDiscount !== null
+            ? Math.round(input.maxDiscount * 100)
+            : null,
+        minBookingAmountCents: Math.round((input.minBookingAmount ?? 0) * 100),
+        minTickets: input.minTickets,
+        totalUsageLimit: input.totalUsageLimit ?? null,
+        perUserUsageLimit: input.perUserUsageLimit ?? null,
+        applicableCategories: input.applicableCategories ?? [],
+        applicableCities: input.applicableCities ?? [],
+        applicableEventIds: input.applicableEventIds ?? [],
+        startsAt: input.startsAt ?? null,
+        expiresAt: input.expiresAt ?? null,
+        isActive: input.isActive,
+        isDemo: input.isDemo,
+        sortOrder: input.sortOrder,
+      },
+      this.clock.now(),
+    );
+  }
+
+  async updatePromotion(id: string, input: UpdatePromotionServiceInput): Promise<AdminPromotionItem> {
+    const updated = await this.adminRepository.updatePromotion(
+      id,
+      {
+        ...(input.code !== undefined ? { code: input.code } : {}),
+        ...(input.title !== undefined ? { title: input.title } : {}),
+        ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.badgeText !== undefined ? { badgeText: input.badgeText } : {}),
+        ...(input.discountLabel !== undefined ? { discountLabel: input.discountLabel } : {}),
+        ...(input.discountType !== undefined ? { discountType: input.discountType } : {}),
+        ...(input.discountValue !== undefined ? { discountValue: input.discountValue } : {}),
+        ...(input.maxDiscount !== undefined
+          ? {
+              maxDiscountCents:
+                input.maxDiscount !== null ? Math.round(input.maxDiscount * 100) : null,
+            }
+          : {}),
+        ...(input.minBookingAmount !== undefined
+          ? { minBookingAmountCents: Math.round(input.minBookingAmount * 100) }
+          : {}),
+        ...(input.minTickets !== undefined ? { minTickets: input.minTickets } : {}),
+        ...(input.totalUsageLimit !== undefined ? { totalUsageLimit: input.totalUsageLimit } : {}),
+        ...(input.perUserUsageLimit !== undefined
+          ? { perUserUsageLimit: input.perUserUsageLimit }
+          : {}),
+        ...(input.applicableCategories !== undefined
+          ? { applicableCategories: input.applicableCategories }
+          : {}),
+        ...(input.applicableCities !== undefined ? { applicableCities: input.applicableCities } : {}),
+        ...(input.applicableEventIds !== undefined
+          ? { applicableEventIds: input.applicableEventIds }
+          : {}),
+        ...(input.startsAt !== undefined ? { startsAt: input.startsAt } : {}),
+        ...(input.expiresAt !== undefined ? { expiresAt: input.expiresAt } : {}),
+        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+        ...(input.isDemo !== undefined ? { isDemo: input.isDemo } : {}),
+        ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
+      },
+      this.clock.now(),
+    );
     if (!updated) {
       throw new NotFoundError('Promotion not found.', 'PROMOTION_NOT_FOUND');
     }
@@ -108,5 +207,9 @@ export class AdminService {
     if (!deleted) {
       throw new NotFoundError('Promotion not found.', 'PROMOTION_NOT_FOUND');
     }
+  }
+
+  async getCategoryAnalytics(filter: CategoryAnalyticsFilter): Promise<CategoryAnalyticsResult> {
+    return this.adminRepository.getCategoryAnalytics(this.clock.now(), filter);
   }
 }

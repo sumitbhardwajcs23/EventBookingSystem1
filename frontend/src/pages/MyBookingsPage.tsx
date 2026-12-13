@@ -230,7 +230,18 @@ export function MyBookingsPage() {
               <p>
                 <span className="font-semibold text-primary-900 dark:text-white">Tickets:</span>{' '}
                 {selectedDetails.tickets} × {formatCurrency(selectedDetails.unitPrice)}
+                {selectedDetails.ticketTierName ? ` (${selectedDetails.ticketTierName})` : ''}
               </p>
+              {selectedDetails.promoCode && selectedDetails.discountAmount ? (
+                <p>
+                  <span className="font-semibold text-primary-900 dark:text-white">
+                    Promo Discount ({selectedDetails.promoCode}):
+                  </span>{' '}
+                  <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                    -{formatCurrency(selectedDetails.discountAmount)}
+                  </span>
+                </p>
+              ) : null}
               <p>
                 <span className="font-semibold text-primary-900 dark:text-white">Total Amount:</span>{' '}
                 <span className="font-bold text-primary-600 dark:text-primary-400">

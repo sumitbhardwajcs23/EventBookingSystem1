@@ -6,11 +6,21 @@ export class BookingsController {
 
   book = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { tickets } = req.body as { tickets: number };
+      const { tickets, ticketTierId, promoCode } = req.body as {
+        tickets: number;
+        ticketTierId?: string;
+        promoCode?: string;
+      };
       const booking = await this.bookingService.bookTickets(
         req.user!.userId,
         req.params.id!,
         tickets,
+        ticketTierId || promoCode
+          ? {
+              ...(ticketTierId ? { ticketTierId } : {}),
+              ...(promoCode ? { promoCode } : {}),
+            }
+          : undefined,
       );
       res.status(201).json(booking);
     } catch (err) {

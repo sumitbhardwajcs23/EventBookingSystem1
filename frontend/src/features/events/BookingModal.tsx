@@ -1,11 +1,13 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Minus, Plus, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { bookTicketsApi } from '../../api/bookings';
 import { getApiErrorMessage } from '../../api/client';
+import { fetchEventTiers } from '../../api/events';
+import { validatePromoCodeApi } from '../../api/promotions';
 import { useToast } from '../../context/ToastContext';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
-import type { EventItem } from '../../types/api';
+import type { EventItem, PromoValidationResult, TicketTierItem } from '../../types/api';
 import { formatCurrency, formatEventDate } from '../../utils/format';
 
 interface BookingModalProps {
@@ -15,22 +17,76 @@ interface BookingModalProps {
 
 export function BookingModal({ event, onClose }: BookingModalProps) {
   const [tickets, setTickets] = useState(1);
+  const [selectedTierId, setSelectedTierId] = useState<string>('');
+  const [promoCodeInput, setPromoCodeInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<PromoValidationResult | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
   const { showToast } = useToast();
 
+  const tiersQuery = useQuery({
+    queryKey: ['events', 'tiers', event?.id],
+    queryFn: () => fetchEventTiers(event!.id),
+    enabled: Boolean(event?.id),
+  });
+
+  const tiers: TicketTierItem[] = useMemo(() => tiersQuery.data ?? [], [tiersQuery.data]);
+
   useEffect(() => {
     setTickets(1);
+    setSelectedTierId('');
+    setPromoCodeInput('');
+    setAppliedPromo(null);
+    setPromoError(null);
     setErrorMsg(null);
   }, [event]);
 
+  useEffect(() => {
+    if (tiers.length > 0 && !tiers.some((t) => t.id === selectedTierId)) {
+      const firstAvail = tiers.find((t) => t.availableQuantity > 0) ?? tiers[0];
+      if (firstAvail) setSelectedTierId(firstAvail.id);
+    }
+  }, [tiers, selectedTierId]);
+
+  useEffect(() => {
+    setAppliedPromo(null);
+    setPromoError(null);
+  }, [tickets, selectedTierId]);
+
+  const activeTier = tiers.find((t) => t.id === selectedTierId) ?? null;
+
+  const validatePromoMutation = useMutation({
+    mutationFn: (code: string) =>
+      validatePromoCodeApi({
+        code,
+        eventId: event!.id,
+        tickets,
+        ...(activeTier ? { ticketTierId: activeTier.id } : {}),
+      }),
+    onSuccess: (res) => {
+      setPromoError(null);
+      setAppliedPromo(res);
+    },
+    onError: (err) => {
+      setAppliedPromo(null);
+      setPromoError(getApiErrorMessage(err, 'Invalid promo code.'));
+    },
+  });
+
   const mutation = useMutation({
-    mutationFn: (count: number) => bookTicketsApi(event!.id, count),
+    mutationFn: (count: number) =>
+      bookTicketsApi(event!.id, count, {
+        ...(activeTier ? { ticketTierId: activeTier.id } : {}),
+        ...(appliedPromo ? { promoCode: appliedPromo.promoCode } : {}),
+      }),
     onSuccess: async (booking) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['events'] }),
         queryClient.invalidateQueries({ queryKey: ['bookings', 'me'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-promotions'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-inventory'] }),
       ]);
       showToast(
         `Booked ${booking.tickets} ticket${booking.tickets > 1 ? 's' : ''} for ${booking.event.name}!`,
@@ -49,8 +105,12 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
 
   if (!event) return null;
 
-  const maxTickets = Math.max(1, event.seatsAvailable);
-  const total = tickets * event.ticketPrice;
+  const effectiveAvailable = activeTier ? activeTier.availableQuantity : event.seatsAvailable;
+  const effectiveUnitPrice = activeTier ? activeTier.price : event.ticketPrice;
+  const maxTickets = Math.max(1, effectiveAvailable);
+  const subtotal = tickets * effectiveUnitPrice;
+  const discountAmount = appliedPromo ? appliedPromo.discountAmount : 0;
+  const total = Math.max(0, subtotal - discountAmount);
 
   return (
     <div
@@ -99,12 +159,38 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
           </div>
         )}
 
-        <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
+        <div className="mt-5 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
+          {tiers.length > 0 && (
+            <div className="space-y-1.5">
+              <label
+                htmlFor="modal-tier-select"
+                className="block text-xs font-semibold text-slate-600 dark:text-slate-300"
+              >
+                Ticket Category
+              </label>
+              <select
+                id="modal-tier-select"
+                value={selectedTierId}
+                onChange={(e) => {
+                  setSelectedTierId(e.target.value);
+                  setTickets(1);
+                }}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              >
+                {tiers.map((tier) => (
+                  <option key={tier.id} value={tier.id} disabled={tier.availableQuantity <= 0}>
+                    {tier.name} — {formatCurrency(tier.price)} ({tier.availableQuantity} left)
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-slate-900 dark:text-white">Tickets</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {event.seatsAvailable} seats available
+                {effectiveAvailable} seats available
               </p>
             </div>
 
@@ -136,9 +222,50 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
             </div>
           </div>
 
-          <div className="mt-4 flex items-center justify-between border-t border-slate-200 pt-3 text-sm dark:border-slate-800">
+          <div className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                aria-label="Modal promo code"
+                value={promoCodeInput}
+                onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
+                placeholder="Promo code (optional)"
+                className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 placeholder:font-sans placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              />
+              {appliedPromo ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppliedPromo(null);
+                    setPromoCodeInput('');
+                    setPromoError(null);
+                  }}
+                  className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+                >
+                  Remove
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!promoCodeInput.trim() || validatePromoMutation.isPending}
+                  onClick={() => validatePromoMutation.mutate(promoCodeInput.trim())}
+                  className="rounded-lg border border-primary-600 px-3 py-1 text-xs font-semibold text-primary-600 disabled:opacity-50 dark:border-primary-400 dark:text-primary-400"
+                >
+                  Apply
+                </button>
+              )}
+            </div>
+            {promoError && <p className="text-xs text-rose-600">{promoError}</p>}
+            {appliedPromo && (
+              <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                {appliedPromo.message} (-{formatCurrency(discountAmount)})
+              </p>
+            )}
+          </div>
+
+          <div className="mt-2 flex items-center justify-between border-t border-slate-200 pt-3 text-sm dark:border-slate-800">
             <span className="text-slate-600 dark:text-slate-400">
-              {tickets} × {formatCurrency(event.ticketPrice)}
+              {tickets} × {formatCurrency(effectiveUnitPrice)}
             </span>
             <span className="text-lg font-bold text-primary-700 dark:text-primary-300">
               {formatCurrency(total)}
