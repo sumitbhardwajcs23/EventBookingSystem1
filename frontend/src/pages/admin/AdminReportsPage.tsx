@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { BarChart3, Download } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { fetchAdminStats } from '../../api/admin';
 import { getApiErrorMessage } from '../../api/client';
 import { RevenueChart } from '../../features/admin/RevenueChart';
@@ -131,9 +132,17 @@ export function AdminReportsPage() {
             </section>
 
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <h2 className="text-base font-bold text-primary-900 dark:text-white">
-                Category Utilization
-              </h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-bold text-primary-900 dark:text-white">
+                  Category Utilization
+                </h2>
+                <Link
+                  to="/admin/analytics/categories"
+                  className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                >
+                  Open Full Analytics →
+                </Link>
+              </div>
               <div className="mt-4 overflow-x-auto">
                 <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-800">
                   <thead className="text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">

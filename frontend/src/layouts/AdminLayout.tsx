@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  PieChart,
   Search,
   Settings,
   ShieldCheck,
@@ -31,6 +32,7 @@ const SIDEBAR_LINKS = [
   { to: '/admin/users', label: 'Users', icon: Users, end: false },
   { to: '/admin/offers', label: 'Offers & Promotions', icon: Tag, end: false },
   { to: '/admin/reports', label: 'Reports', icon: BarChart3, end: false },
+  { to: '/admin/analytics/categories', label: 'Category Utilization', icon: PieChart, end: false },
   { to: '/admin/settings', label: 'Settings', icon: Settings, end: false },
 ];
 

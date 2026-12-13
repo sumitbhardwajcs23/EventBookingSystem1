@@ -5,6 +5,7 @@ import { MainLayout } from '../layouts/MainLayout';
 import { AboutPage } from '../pages/AboutPage';
 import { AdminEventsPage } from '../pages/AdminEventsPage';
 import { AdminBookingsPage } from '../pages/admin/AdminBookingsPage';
+import { AdminCategoryAnalyticsPage } from '../pages/admin/AdminCategoryAnalyticsPage';
 import { AdminInventoryPage } from '../pages/admin/AdminInventoryPage';
 import { AdminOffersPage } from '../pages/admin/AdminOffersPage';
 import { AdminOverviewPage } from '../pages/admin/AdminOverviewPage';
@@ -60,6 +61,7 @@ export function AppRouter() {
           <Route path="/admin/users" element={<AdminUsersPage />} />
           <Route path="/admin/offers" element={<AdminOffersPage />} />
           <Route path="/admin/reports" element={<AdminReportsPage />} />
+          <Route path="/admin/analytics/categories" element={<AdminCategoryAnalyticsPage />} />
           <Route path="/admin/settings" element={<AdminSettingsPage />} />
         </Route>
       </Route>
