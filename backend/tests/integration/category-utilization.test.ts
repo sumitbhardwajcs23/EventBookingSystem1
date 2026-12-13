@@ -167,5 +167,22 @@ describe('Category Utilization Analytics (Admin API)', () => {
       .get('/api/admin/analytics/categories?dateFrom=2027-05-10&dateTo=2027-01-01')
       .set('Authorization', `Bearer ${admin.token}`);
     expect(badRange.status).toBe(400);
+
+    // Valid date range and upcoming/completed status filters work
+    const dateFrom = new Date(Date.now() + 11 * 86400_000).toISOString();
+    const dateTo = new Date(Date.now() + 15 * 86400_000).toISOString();
+    const upcomingRes = await request(app)
+      .get(
+        `/api/admin/analytics/categories?status=upcoming&dateFrom=${encodeURIComponent(dateFrom)}&dateTo=${encodeURIComponent(dateTo)}`,
+      )
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(upcomingRes.status).toBe(200);
+    expect(upcomingRes.body.summary.totalEvents).toBe(2);
+
+    const completedRes = await request(app)
+      .get('/api/admin/analytics/categories?status=completed')
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(completedRes.status).toBe(200);
+    expect(completedRes.body.summary.totalEvents).toBe(0);
   });
 });

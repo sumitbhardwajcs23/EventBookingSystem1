@@ -254,5 +254,180 @@ describe('Offers & Promotions Engine (CRUD, Validation, Discount Math, Concurren
       .set('Authorization', `Bearer ${user1.token}`)
       .send({ tickets: 2, promoCode: 'FLAT800' });
     expect(retryAfterCancel.status).toBe(201);
+
+    // Total usage limit of 2 reached -> additional redemption rejected
+    const limitReached = await request(app)
+      .post('/api/promotions/validate')
+      .set('Authorization', `Bearer ${user1.token}`)
+      .send({ code: 'FLAT800', eventId: concert.id, tickets: 2 });
+    expect(limitReached.status).toBe(409);
+  });
+
+  it('covers inactive, scheduled, minTickets, event-specific applicability, and admin promotion updates/deletion', async () => {
+    const e1 = await seedEvent({ eventCode: 'PRM-E1', ticketPrice: 1000 });
+    const e2 = await seedEvent({ eventCode: 'PRM-E2', ticketPrice: 1000 });
+
+    const inactiveRes = await request(app)
+      .post('/api/admin/promotions')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({
+        code: 'PAUSED10',
+        title: 'Paused',
+        description: 'Paused promo',
+        badgeText: 'PAUSED',
+        discountLabel: '10% OFF',
+        discountType: 'percentage',
+        discountValue: 10,
+        isActive: false,
+      });
+    const inactiveId = inactiveRes.body.id as string;
+
+    const scheduledRes = await request(app)
+      .post('/api/admin/promotions')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({
+        code: 'FUTURE15',
+        title: 'Future',
+        description: 'Future promo',
+        badgeText: 'SOON',
+        discountLabel: '15% OFF',
+        discountType: 'percentage',
+        discountValue: 15,
+        startsAt: futureIso(10),
+        isActive: true,
+      });
+    expect(scheduledRes.status).toBe(201);
+
+    const specificRes = await request(app)
+      .post('/api/admin/promotions')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({
+        code: 'VIPONLY',
+        title: 'Event 1 Group',
+        description: 'Requires 3 tickets on E1',
+        badgeText: 'GROUP',
+        discountLabel: '₹200 OFF',
+        discountType: 'fixed',
+        discountValue: 200,
+        minTickets: 3,
+        applicableEventIds: [e1.id],
+        isActive: true,
+      });
+    const specificId = specificRes.body.id as string;
+
+    // Inactive rejected
+    const rInactive = await request(app)
+      .post('/api/promotions/validate')
+      .send({ code: 'PAUSED10', eventId: e1.id, tickets: 2 });
+    expect(rInactive.status).toBe(409);
+    expect(rInactive.body.error.code).toBe('PROMO_INACTIVE');
+
+    // Scheduled rejected
+    const rSched = await request(app)
+      .post('/api/promotions/validate')
+      .send({ code: 'FUTURE15', eventId: e1.id, tickets: 2 });
+    expect(rSched.status).toBe(409);
+    expect(rSched.body.error.code).toBe('PROMO_NOT_STARTED');
+
+    // Wrong event ID rejected
+    const rWrongEvent = await request(app)
+      .post('/api/promotions/validate')
+      .send({ code: 'VIPONLY', eventId: e2.id, tickets: 3 });
+    expect(rWrongEvent.status).toBe(409);
+    expect(rWrongEvent.body.error.code).toBe('PROMO_NOT_APPLICABLE');
+
+    // Min tickets rejected
+    const rMinTickets = await request(app)
+      .post('/api/promotions/validate')
+      .send({ code: 'VIPONLY', eventId: e1.id, tickets: 1 });
+    expect(rMinTickets.status).toBe(409);
+    expect(rMinTickets.body.error.code).toBe('PROMO_MIN_TICKETS');
+
+    // Missing event returns 404
+    const rMissingEvent = await request(app)
+      .post('/api/promotions/validate')
+      .send({ code: 'VIPONLY', eventId: '00000000-0000-4000-8000-000000000000', tickets: 3 });
+    expect(rMissingEvent.status).toBe(404);
+
+    // Public list returns only currently active valid promo
+    const pubRes = await request(app).get('/api/promotions');
+    expect(pubRes.status).toBe(200);
+    expect(pubRes.body.data.some((p: { code: string }) => p.code === 'VIPONLY')).toBe(true);
+
+    // Update all optional fields on promo -> covers full update branches & city mismatch
+    const patchRes = await request(app)
+      .patch(`/api/admin/promotions/${specificId}`)
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({
+        code: 'VIPONLY2',
+        title: 'Event 1 VIP Group',
+        description: 'Updated description',
+        badgeText: 'VIP',
+        discountLabel: '10% OFF',
+        discountType: 'percentage',
+        discountValue: 10,
+        maxDiscount: 150,
+        minBookingAmount: 500,
+        minTickets: 2,
+        totalUsageLimit: 10,
+        perUserUsageLimit: 2,
+        applicableCategories: ['concert'],
+        applicableCities: ['Mumbai'],
+        applicableEventIds: [e1.id],
+        startsAt: pastIso(1),
+        expiresAt: futureIso(15),
+        isActive: true,
+        isDemo: false,
+        sortOrder: 5,
+      });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.maxDiscount).toBe(150);
+
+    // City mismatch (e1 is Delhi, promo requires Mumbai)
+    const rWrongCity = await request(app)
+      .post('/api/promotions/validate')
+      .send({ code: 'VIPONLY2', eventId: e1.id, tickets: 3 });
+    expect(rWrongCity.status).toBe(409);
+    expect(rWrongCity.body.error.code).toBe('PROMO_NOT_APPLICABLE');
+
+    // Update maxDiscount: null branch + 404 checks for missing promo update/delete
+    const clearMax = await request(app)
+      .patch(`/api/admin/promotions/${specificId}`)
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ maxDiscount: null, applicableCities: [] });
+    expect(clearMax.status).toBe(200);
+    expect(clearMax.body.maxDiscount).toBeNull();
+
+    // Validate with ticketTierId
+    const tierRes = await request(app)
+      .post('/api/admin/inventory/tiers')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ eventId: e1.id, name: 'VIP Tier', price: 2000, totalQuantity: 10 });
+    expect(tierRes.status).toBe(201);
+    const tierValRes = await request(app)
+      .post('/api/promotions/validate')
+      .send({ code: 'VIPONLY2', eventId: e1.id, tickets: 2, ticketTierId: tierRes.body.id });
+    expect(tierValRes.status).toBe(200);
+    expect(tierValRes.body.subtotal).toBe(4000);
+    expect(tierValRes.body.discountAmount).toBe(400);
+
+    const missingRed = await request(app)
+      .get('/api/admin/promotions/00000000-0000-4000-8000-000000000000/redemptions')
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(missingRed.status).toBe(404);
+    const missingPatch = await request(app)
+      .patch('/api/admin/promotions/00000000-0000-4000-8000-000000000000')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ isActive: false });
+    expect(missingPatch.status).toBe(404);
+    const missingDel = await request(app)
+      .delete('/api/admin/promotions/00000000-0000-4000-8000-000000000000')
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(missingDel.status).toBe(404);
+
+    const delRes = await request(app)
+      .delete(`/api/admin/promotions/${inactiveId}`)
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(delRes.status).toBe(204);
   });
 });

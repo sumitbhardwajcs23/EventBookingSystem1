@@ -251,4 +251,80 @@ describe('Ticket Inventory Management & Tier Booking', () => {
     expect(tierCheck?.availableQty).toBe(0);
     expect(tierCheck?.soldQuantity).toBe(10);
   });
+
+  it('supports global inventory overview, tier metadata updates, sale windows, and deleting unused tiers', async () => {
+    const event = await createSampleEvent();
+    const pastWindowStart = new Date(Date.now() - 10 * 86400_000).toISOString();
+    const pastWindowEnd = new Date(Date.now() - 2 * 86400_000).toISOString();
+    const futureWindowStart = new Date(Date.now() - 86400_000).toISOString();
+    const futureWindowEnd = futureIso(30);
+
+    const tierRes = await request(app)
+      .post('/api/admin/inventory/tiers')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({
+        eventId: event.id,
+        name: 'Early Bird',
+        description: 'Limited early release',
+        price: 599,
+        totalQuantity: 15,
+        saleStartsAt: pastWindowStart,
+        saleEndsAt: pastWindowEnd,
+        sortOrder: 1,
+        reason: 'Initial batch',
+      });
+    expect(tierRes.status).toBe(201);
+    const tierId = tierRes.body.id as string;
+
+    // Booking an expired sale window tier is rejected
+    const expiredWindowBook = await request(app)
+      .post(`/api/events/${event.id}/book`)
+      .set('Authorization', `Bearer ${user.token}`)
+      .send({ tickets: 1, ticketTierId: tierId });
+    expect(expiredWindowBook.status).toBe(409);
+
+    // Update name, description, price, sale windows, and sortOrder
+    const updatedRes = await request(app)
+      .patch(`/api/admin/inventory/tiers/${tierId}`)
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({
+        name: 'Early Bird Extended',
+        description: 'Extended access',
+        price: 699,
+        totalQuantity: 20,
+        saleStartsAt: futureWindowStart,
+        saleEndsAt: futureWindowEnd,
+        sortOrder: 2,
+        reason: 'Extended sale window',
+      });
+    expect(updatedRes.status).toBe(200);
+    expect(updatedRes.body.price).toBe(699);
+    expect(updatedRes.body.totalQuantity).toBe(20);
+
+    // Overview without ?eventId works
+    const globalOverview = await request(app)
+      .get('/api/admin/inventory')
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(globalOverview.status).toBe(200);
+    expect(globalOverview.body.events).toHaveLength(1);
+
+    // Missing event / tier returns 404
+    const missingTiers = await request(app).get('/api/events/00000000-0000-4000-8000-000000000000/tiers');
+    expect(missingTiers.status).toBe(404);
+    const missingUpdate = await request(app)
+      .patch('/api/admin/inventory/tiers/00000000-0000-4000-8000-000000000000')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ price: 999 });
+    expect(missingUpdate.status).toBe(404);
+    const missingDelete = await request(app)
+      .delete('/api/admin/inventory/tiers/00000000-0000-4000-8000-000000000000')
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(missingDelete.status).toBe(404);
+
+    // Delete unused tier succeeds with 204
+    const delUnused = await request(app)
+      .delete(`/api/admin/inventory/tiers/${tierId}`)
+      .set('Authorization', `Bearer ${admin.token}`);
+    expect(delUnused.status).toBe(204);
+  });
 });
