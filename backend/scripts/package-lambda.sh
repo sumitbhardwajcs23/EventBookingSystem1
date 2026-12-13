@@ -11,7 +11,9 @@ ZIP_PATH="${BACKEND_DIR}/lambda-package.zip"
 
 echo "==> Building TypeScript backend in ${BACKEND_DIR}"
 cd "${BACKEND_DIR}"
-npm run build
+if [ "${SKIP_BUILD:-0}" != "1" ]; then
+  npm run build
+fi
 
 if [ ! -f "${BACKEND_DIR}/dist/lambda.js" ]; then
   echo "ERROR: Expected compiled Lambda handler at dist/lambda.js" >&2
@@ -28,13 +30,26 @@ cp -R "${BACKEND_DIR}/prisma" "${BUILD_DIR}/prisma"
 
 echo "==> Installing production-only dependencies and generating RHEL Prisma Client"
 cd "${BUILD_DIR}"
-npm ci --omit=dev --ignore-scripts
+npm ci --omit=dev
 npx prisma generate --schema prisma/schema.prisma
+
+echo "==> Verifying native bcrypt module and compiled Lambda entrypoint"
+node -e "const b = require('bcrypt'); const h = b.hashSync('probe', 10); if (!b.compareSync('probe', h)) throw new Error('bcrypt verification failed');"
 
 # Keep only the AWS Lambda runtime Prisma query engine binary (rhel-openssl-3.0.x)
 if [ -d "${BUILD_DIR}/node_modules/.prisma/client" ]; then
   find "${BUILD_DIR}/node_modules/.prisma/client" -maxdepth 1 -name 'libquery_engine-*' ! -name '*rhel-openssl-3.0.x*' -delete || true
   find "${BUILD_DIR}/node_modules/@prisma/engines" -maxdepth 2 -name '*debian*' -delete 2>/dev/null || true
+fi
+
+if ! compgen -G "${BUILD_DIR}/node_modules/.prisma/client/libquery_engine-rhel-openssl-3.0.x*" >/dev/null; then
+  echo "ERROR: Missing Prisma rhel-openssl-3.0.x query engine required for AWS Lambda." >&2
+  exit 1
+fi
+
+if ! find "${BUILD_DIR}/node_modules/bcrypt/lib/binding" -name 'bcrypt_lib.node' | grep -q .; then
+  echo "ERROR: Missing Linux native bcrypt_lib.node binary." >&2
+  exit 1
 fi
 
 # Strip source maps and TypeScript metadata unnecessary at runtime
