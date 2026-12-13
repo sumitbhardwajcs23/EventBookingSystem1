@@ -1,0 +1,146 @@
+name: Deploy Frontend to Netlify
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'netlify.toml'
+      - '.github/workflows/deploy-frontend.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-frontend-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  GIT_DEFAULT_HASH: sha256
+
+jobs:
+  test-and-build-frontend:
+    name: Lint, Test & Build Frontend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Lint frontend
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Type-check frontend
+        working-directory: frontend
+        run: npm run typecheck
+
+      - name: Run frontend unit & integration tests
+        working-directory: frontend
+        run: npx vitest run --no-file-parallelism
+
+      - name: Build production Vite bundle
+        working-directory: frontend
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://qy3kls4a76atu5rrtikknqzsja0cwaae.lambda-url.us-east-1.on.aws/api' }}
+        run: npm run build
+
+      - name: Upload compiled frontend dist
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          retention-days: 7
+
+  deploy-netlify:
+    name: Deploy to Netlify Production
+    needs: test-and-build-frontend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Download frontend dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+
+      - name: Verify backend API compatibility before publishing frontend
+        run: |
+          API_BASE="${{ vars.VITE_API_URL || 'https://qy3kls4a76atu5rrtikknqzsja0cwaae.lambda-url.us-east-1.on.aws/api' }}"
+          CODE=$(curl -sS -o /tmp/backend-health.json -w "%{http_code}" "${API_BASE}/health")
+          cat /tmp/backend-health.json
+          [ "$CODE" = "200" ] || { echo "Backend health check failed (HTTP $CODE); aborting frontend deploy."; exit 1; }
+
+      - name: Deploy production site to Netlify
+        id: netlify_deploy
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_BUILD_HOOK_URL: ${{ secrets.NETLIFY_BUILD_HOOK_URL }}
+          NETLIFY_SITE_ID: ${{ vars.NETLIFY_SITE_ID || 'b8bfbd3f-1c29-4d7f-a39a-7ecce8b1c0ba' }}
+        run: |
+          if [ -n "${NETLIFY_AUTH_TOKEN:-}" ]; then
+            npx --yes netlify-cli deploy \
+              --prod \
+              --dir=frontend/dist \
+              --site="$NETLIFY_SITE_ID" \
+              --message="Production deploy from main (${GITHUB_SHA})"
+          elif [ -n "${NETLIFY_BUILD_HOOK_URL:-}" ]; then
+            curl -fsS -X POST -d '{}' "${NETLIFY_BUILD_HOOK_URL}"
+          else
+            echo "ERROR: Set NETLIFY_AUTH_TOKEN secret (recommended CI-gated deploy) or NETLIFY_BUILD_HOOK_URL." >&2
+            exit 1
+          fi
+
+      - name: Verify live Netlify site responds 200 OK
+        run: |
+          SITE_URL="${{ vars.NETLIFY_SITE_URL || 'https://stagepass-tickets.netlify.app' }}"
+          for i in 1 2 3 4; do
+            CODE=$(curl -sS -o /dev/null -w "%{http_code}" "$SITE_URL" || true)
+            if [ "$CODE" = "200" ]; then
+              echo "Live Netlify site verified: $SITE_URL (HTTP 200)"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "ERROR: Live Netlify verification returned HTTP $CODE" >&2
+          exit 1
+
+      - name: Send failure webhook notification (optional)
+        if: ${{ failure() }}
+        env:
+          WEBHOOK_URL: ${{ secrets.DEPLOY_ALERT_WEBHOOK_URL }}
+        run: |
+          if [ -n "${WEBHOOK_URL:-}" ]; then
+            curl -fsS -X POST -H 'Content-Type: application/json' \
+              -d "{\"text\":\"StagePass Netlify frontend deployment failed on commit ${GITHUB_SHA} (${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}).\"}" \
+              "${WEBHOOK_URL}" || true
+          fi
+
+      - name: Write Netlify deployment summary
+        if: always()
+        run: |
+          {
+            echo "## StagePass Netlify Frontend Deployment Summary"
+            echo "- **Commit:** \`${GITHUB_SHA}\`"
+            echo "- **Site URL:** ${{ vars.NETLIFY_SITE_URL || 'https://stagepass-tickets.netlify.app' }}"
+            echo "- **Site ID:** \`${{ vars.NETLIFY_SITE_ID || 'b8bfbd3f-1c29-4d7f-a39a-7ecce8b1c0ba' }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

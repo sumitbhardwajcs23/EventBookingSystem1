@@ -34,3 +34,7 @@ Thumbs.db
 
 # Prisma
 backend/prisma/*.db
+
+# Lambda deployment artifacts
+backend/lambda-package.zip
+backend/.lambda-build/

@@ -244,6 +244,16 @@ Manual UI screenshots can be placed in `docs/screenshots/` after starting the ap
 
 ---
 
+## Automated CI/CD Deployment
+
+Automated `main`-branch deployment connects GitHub Actions, Netlify (`stagepass-tickets`), and AWS Lambda (`us-east-1`):
+
+- Frontend CD ([.github/workflows/deploy-frontend.yml](.github/workflows/deploy-frontend.yml) & [netlify.toml](netlify.toml)): Runs lint, typecheck, Vitest, Vite production build, and backend `/api/health` compatibility check before deploying to Netlify.
+- Backend CD ([.github/workflows/deploy-lambda.yml](.github/workflows/deploy-lambda.yml) & [backend/scripts/package-lambda.sh](backend/scripts/package-lambda.sh)): Runs backend lint, typecheck, PostgreSQL 16 test + coverage suite, builds RHEL-compatible Prisma + Express Lambda package, deploys via GitHub OIDC (`infra/aws/`), runs post-deploy health/API smoke checks, and supports automatic alias rollback on failure.
+- Setup, required GitHub secrets/variables, and rollback runbook: [docs/ci-cd-deployment.md](docs/ci-cd-deployment.md).
+
+---
+
 ## Known Limitations & Future Enhancements
 
 - **Out of scope for v1** (per PRD Section 2.3 & 11.4): payment gateway integration, email/SMS notifications, visual seat maps, waitlists, per-user ticket caps, separate organiser accounts, refund processing, QR ticket PDFs, and i18n.

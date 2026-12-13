@@ -2,9 +2,17 @@ name: CI
 
 on:
   push:
-    branches: [main, frondendModification]
+    branches: [frondendModification]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref_name }}
+  cancel-in-progress: true
+
+env:
+  GIT_DEFAULT_HASH: sha256
 
 jobs:
   build-and-test:
@@ -28,6 +36,13 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+
+      - name: Validate deployment scripts syntax
+        run: |
+          bash -n backend/scripts/package-lambda.sh
+          bash -n infra/aws/setup-oidc-role.sh
 
       - name: Setup Node.js 20
         uses: actions/setup-node@v4
@@ -87,7 +102,7 @@ jobs:
 
       - name: Run frontend tests
         working-directory: frontend
-        run: npm test -- --run
+        run: npx vitest run --no-file-parallelism
 
       - name: Build backend
         working-directory: backend
