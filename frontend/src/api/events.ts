@@ -5,6 +5,7 @@ import type {
   EventItem,
   EventSortOption,
   PaginatedResponse,
+  TicketTierItem,
 } from '../types/api';
 
 export interface EventSearchParams {
@@ -113,6 +114,11 @@ export async function fetchEventCities(): Promise<string[]> {
 export async function fetchEventById(id: string): Promise<EventItem> {
   const res = await apiClient.get<EventItem>(`/events/${id}`);
   return res.data;
+}
+
+export async function fetchEventTiers(eventId: string): Promise<TicketTierItem[]> {
+  const res = await apiClient.get<{ data: TicketTierItem[] }>(`/events/${eventId}/tiers`);
+  return res.data.data;
 }
 
 export async function createEventApi(payload: EventMutationPayload): Promise<EventItem> {

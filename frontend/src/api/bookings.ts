@@ -1,8 +1,15 @@
 import { apiClient } from './client';
 import type { BookingItem, BookingStatus, PaginatedResponse } from '../types/api';
 
-export async function bookTicketsApi(eventId: string, tickets: number): Promise<BookingItem> {
-  const res = await apiClient.post<BookingItem>(`/events/${eventId}/book`, { tickets });
+export async function bookTicketsApi(
+  eventId: string,
+  tickets: number,
+  options?: { ticketTierId?: string; promoCode?: string },
+): Promise<BookingItem> {
+  const payload: { tickets: number; ticketTierId?: string; promoCode?: string } = { tickets };
+  if (options?.ticketTierId) payload.ticketTierId = options.ticketTierId;
+  if (options?.promoCode) payload.promoCode = options.promoCode;
+  const res = await apiClient.post<BookingItem>(`/events/${eventId}/book`, payload);
   return res.data;
 }
 
