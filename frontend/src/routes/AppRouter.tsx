@@ -5,6 +5,7 @@ import { MainLayout } from '../layouts/MainLayout';
 import { AboutPage } from '../pages/AboutPage';
 import { AdminEventsPage } from '../pages/AdminEventsPage';
 import { AdminBookingsPage } from '../pages/admin/AdminBookingsPage';
+import { AdminInventoryPage } from '../pages/admin/AdminInventoryPage';
 import { AdminOffersPage } from '../pages/admin/AdminOffersPage';
 import { AdminOverviewPage } from '../pages/admin/AdminOverviewPage';
 import { AdminReportsPage } from '../pages/admin/AdminReportsPage';
@@ -52,6 +53,7 @@ export function AppRouter() {
         <Route element={<AdminLayout />}>
           <Route path="/admin" element={<AdminOverviewPage />} />
           <Route path="/admin/events" element={<AdminEventsPage />} />
+          <Route path="/admin/inventory" element={<AdminInventoryPage />} />
           <Route path="/admin/events/new" element={<CreateEventPage />} />
           <Route path="/admin/events/:id/edit" element={<EditEventPage />} />
           <Route path="/admin/bookings" element={<AdminBookingsPage />} />

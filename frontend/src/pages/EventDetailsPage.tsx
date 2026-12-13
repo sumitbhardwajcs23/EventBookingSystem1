@@ -18,10 +18,10 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { bookTicketsApi } from '../api/bookings';
 import { getApiErrorMessage } from '../api/client';
-import { fetchEventById } from '../api/events';
+import { fetchEventById, fetchEventTiers } from '../api/events';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import type { BookingItem } from '../types/api';
+import type { BookingItem, TicketTierItem } from '../types/api';
 import {
   formatCurrency,
   formatEventDate,
@@ -48,6 +48,7 @@ export function EventDetailsPage() {
   const [tickets, setTickets] = useState(
     Number.isInteger(initialTicketsParam) && initialTicketsParam >= 1 ? initialTicketsParam : 1,
   );
+  const [selectedTierId, setSelectedTierId] = useState<string>('');
   const [confirmedBooking, setConfirmedBooking] = useState<BookingItem | null>(null);
   const [bookingError, setBookingError] = useState<string | null>(null);
 
@@ -58,14 +59,34 @@ export function EventDetailsPage() {
     refetchOnMount: 'always',
   });
 
+  const tiersQuery = useQuery({
+    queryKey: ['events', 'tiers', id],
+    queryFn: () => fetchEventTiers(id!),
+    enabled: Boolean(id),
+    refetchOnMount: 'always',
+  });
+
+  const tiers: TicketTierItem[] = tiersQuery.data ?? [];
+
   useEffect(() => {
-    if (eventQuery.data && eventQuery.data.seatsAvailable > 0) {
-      setTickets((prev) => Math.min(Math.max(1, prev), eventQuery.data.seatsAvailable));
+    if (tiers.length > 0 && !tiers.some((t) => t.id === selectedTierId)) {
+      const firstAvail = tiers.find((t) => t.availableQuantity > 0) ?? tiers[0];
+      if (firstAvail) setSelectedTierId(firstAvail.id);
     }
-  }, [eventQuery.data]);
+  }, [tiers, selectedTierId]);
+
+  const activeTier = tiers.find((t) => t.id === selectedTierId) ?? null;
+
+  useEffect(() => {
+    const avail = activeTier ? activeTier.availableQuantity : (eventQuery.data?.seatsAvailable ?? 0);
+    if (avail > 0) {
+      setTickets((prev) => Math.min(Math.max(1, prev), avail));
+    }
+  }, [eventQuery.data, activeTier]);
 
   const bookMutation = useMutation({
-    mutationFn: (count: number) => bookTicketsApi(id!, count),
+    mutationFn: (count: number) =>
+      bookTicketsApi(id!, count, activeTier ? { ticketTierId: activeTier.id } : undefined),
     onSuccess: async (booking) => {
       setBookingError(null);
       setConfirmedBooking(booking);
@@ -119,20 +140,22 @@ export function EventDetailsPage() {
   }
 
   const event = eventQuery.data;
+  const effectiveAvailable = activeTier ? activeTier.availableQuantity : event.seatsAvailable;
+  const effectiveUnitPrice = activeTier ? activeTier.price : event.ticketPrice;
   const isStarted = new Date(event.eventDate).getTime() <= Date.now();
-  const isSoldOut = event.seatsAvailable === 0;
+  const isSoldOut = effectiveAvailable === 0;
   const unavailable = isStarted || isSoldOut;
   const statusLabel = isStarted
     ? 'Started'
     : isSoldOut
       ? 'Sold Out'
-      : event.seatsAvailable <= 10
-        ? `Selling Fast · ${event.seatsAvailable} left`
+      : effectiveAvailable <= 10
+        ? `Selling Fast · ${effectiveAvailable} left`
         : 'Available for Booking';
 
   const catMeta = getCategoryMeta(event.category);
   const cityDisplay = getEventCityDisplay(event);
-  const subtotal = tickets * event.ticketPrice;
+  const subtotal = tickets * effectiveUnitPrice;
 
   const handleBookNow = () => {
     setBookingError(null);
@@ -332,6 +355,9 @@ export function EventDetailsPage() {
                     {confirmedBooking.event.venue}
                   </p>
                   <p>Tickets: {confirmedBooking.tickets}</p>
+                  {confirmedBooking.ticketTierName && (
+                    <p>Ticket Category: {confirmedBooking.ticketTierName}</p>
+                  )}
                   <p>Unit Price: {formatCurrency(confirmedBooking.unitPrice)}</p>
                   <p className="font-bold">
                     Total Price: {formatCurrency(confirmedBooking.totalPrice)}
@@ -365,16 +391,68 @@ export function EventDetailsPage() {
                 )}
 
                 <div className="mt-5 space-y-4">
+                  {tiers.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <span>Select Ticket Category</span>
+                        {activeTier && (
+                          <span
+                            data-testid="selected-tier-name"
+                            className="font-bold normal-case text-primary-600 dark:text-primary-400"
+                          >
+                            {activeTier.name}
+                          </span>
+                        )}
+                      </div>
+                      <div className="space-y-2">
+                        {tiers.map((tier) => {
+                          const selected = activeTier?.id === tier.id;
+                          const tierSoldOut = tier.availableQuantity <= 0;
+                          return (
+                            <button
+                              key={tier.id}
+                              type="button"
+                              disabled={tierSoldOut}
+                              onClick={() => setSelectedTierId(tier.id)}
+                              className={`flex w-full items-center justify-between rounded-xl border p-3 text-left transition ${
+                                selected
+                                  ? 'border-primary-600 bg-primary-50/70 ring-1 ring-primary-600 dark:border-primary-400 dark:bg-primary-950/30'
+                                  : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-700 dark:bg-slate-950'
+                              } disabled:cursor-not-allowed disabled:opacity-50`}
+                            >
+                              <div className="min-w-0 pr-3">
+                                <p className="text-sm font-bold text-primary-900 dark:text-white">
+                                  {tier.name}
+                                </p>
+                                {tier.description && (
+                                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                                    {tier.description}
+                                  </p>
+                                )}
+                                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                  {tierSoldOut ? 'Sold out' : `${tier.availableQuantity} available`}
+                                </p>
+                              </div>
+                              <span className="shrink-0 text-sm font-extrabold text-primary-700 dark:text-primary-300">
+                                {formatCurrency(tier.price)}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-slate-600 dark:text-slate-400">Ticket Price</span>
                     <span className="font-bold text-primary-900 dark:text-white">
-                      {formatCurrency(event.ticketPrice)}
+                      {formatCurrency(effectiveUnitPrice)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-slate-600 dark:text-slate-400">Available Tickets</span>
                     <span className="font-bold text-primary-900 dark:text-white">
-                      {event.seatsAvailable}
+                      {effectiveAvailable}
                     </span>
                   </div>
 
@@ -384,7 +462,7 @@ export function EventDetailsPage() {
                         Ticket Quantity
                       </p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Max {event.seatsAvailable} available
+                        Max {effectiveAvailable} available
                       </p>
                     </div>
 
@@ -410,10 +488,10 @@ export function EventDetailsPage() {
                         aria-label="Increase tickets"
                         disabled={
                           unavailable ||
-                          tickets >= event.seatsAvailable ||
+                          tickets >= effectiveAvailable ||
                           bookMutation.isPending
                         }
-                        onClick={() => setTickets((t) => Math.min(event.seatsAvailable, t + 1))}
+                        onClick={() => setTickets((t) => Math.min(effectiveAvailable, t + 1))}
                         className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                       >
                         <Plus className="h-4 w-4" />
@@ -430,7 +508,7 @@ export function EventDetailsPage() {
                     </div>
                     <div className="flex justify-between text-slate-600 dark:text-slate-400">
                       <span>
-                        Subtotal ({tickets} × {formatCurrency(event.ticketPrice)})
+                        Subtotal ({tickets} × {formatCurrency(effectiveUnitPrice)})
                       </span>
                       <span>{formatCurrency(subtotal)}</span>
                     </div>

@@ -3,6 +3,7 @@ import {
   Bell,
   CalendarDays,
   ChevronDown,
+  Layers,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -25,6 +26,7 @@ import { formatCurrency, formatEventDate } from '../utils/format';
 const SIDEBAR_LINKS = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/admin/events', label: 'Events', icon: CalendarDays, end: false },
+  { to: '/admin/inventory', label: 'Ticket Inventory', icon: Layers, end: false },
   { to: '/admin/bookings', label: 'Bookings', icon: Ticket, end: false },
   { to: '/admin/users', label: 'Users', icon: Users, end: false },
   { to: '/admin/offers', label: 'Offers & Promotions', icon: Tag, end: false },

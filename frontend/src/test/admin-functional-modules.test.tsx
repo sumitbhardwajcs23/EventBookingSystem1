@@ -42,8 +42,8 @@ describe('StagePass Functional Modules — Inventory, Offers & Category Utilizat
     expect(
       await screen.findByRole('heading', { name: /ticket inventory management/i }),
     ).toBeInTheDocument();
-    expect(screen.getByText('General Admission')).toBeInTheDocument();
-    expect(screen.getByText('VIP Lounge')).toBeInTheDocument();
+    expect((await screen.findAllByText('General Admission')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('VIP Lounge').length).toBeGreaterThan(0);
     expect(screen.getByText('Initial allocation')).toBeInTheDocument();
 
     // Create a new ticket tier
@@ -56,14 +56,16 @@ describe('StagePass Functional Modules — Inventory, Offers & Category Utilizat
     await user.type(within(dialog).getByLabelText(/total quantity/i), '40');
     await user.click(within(dialog).getByRole('button', { name: /save category/i }));
 
-    expect(await screen.findByText('Early Bird')).toBeInTheDocument();
+    expect((await screen.findAllByText('Early Bird')).length).toBeGreaterThan(0);
 
-    // Toggle sales off on VIP Lounge or attempt delete on tier with sales
-    const vipRow = screen.getByText('VIP Lounge').closest('tr')!;
+    // Attempt delete on tier with sales
+    const vipRow = screen.getAllByText('VIP Lounge')[0]!.closest('tr')!;
     await user.click(within(vipRow).getByRole('button', { name: /delete/i }));
     const confirmModal = await screen.findByRole('dialog');
-    await user.click(within(confirmModal).getByRole('button', { name: /confirm|delete/i }));
-    expect(await screen.findByText(/sold tickets cannot be silently deleted/i)).toBeInTheDocument();
+    await user.click(within(confirmModal).getByRole('button', { name: /confirm delete/i }));
+    expect(
+      (await screen.findAllByText(/sold tickets cannot be silently deleted/i)).length,
+    ).toBeGreaterThan(0);
 
     // Adjust stock on VIP Lounge
     await user.click(within(vipRow).getByRole('button', { name: /edit/i }));
@@ -149,7 +151,7 @@ describe('StagePass Functional Modules — Inventory, Offers & Category Utilizat
     expect(
       await screen.findByRole('heading', { name: /category utilization analytics/i }),
     ).toBeInTheDocument();
-    expect(screen.getByTestId('category-sales-chart')).toBeInTheDocument();
+    expect(await screen.findByTestId('category-sales-chart')).toBeInTheDocument();
     expect(screen.getByTestId('category-revenue-chart')).toBeInTheDocument();
     expect(screen.getByTestId('category-utilization-chart')).toBeInTheDocument();
     expect(screen.getByTestId('booking-trends-chart')).toBeInTheDocument();
