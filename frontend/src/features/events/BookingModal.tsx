@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Minus, Plus, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { bookTicketsApi } from '../../api/bookings';
 import { getApiErrorMessage } from '../../api/client';
 import { fetchEventTiers } from '../../api/events';
@@ -32,7 +32,7 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
     enabled: Boolean(event?.id),
   });
 
-  const tiers: TicketTierItem[] = tiersQuery.data ?? [];
+  const tiers: TicketTierItem[] = useMemo(() => tiersQuery.data ?? [], [tiersQuery.data]);
 
   useEffect(() => {
     setTickets(1);

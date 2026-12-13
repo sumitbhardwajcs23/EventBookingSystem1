@@ -344,8 +344,9 @@ async function main(): Promise<void> {
   }
 
   const events = buildAllSeedEvents();
+  const seededFeatured: Array<{ id: string; priceCents: number; totalSeats: number }> = [];
   for (const evt of events) {
-    await prisma.event.upsert({
+    const saved = await prisma.event.upsert({
       where: { eventCode: evt.eventCode },
       update: {
         name: evt.name,
@@ -370,10 +371,99 @@ async function main(): Promise<void> {
         createdBy: admin.id,
       },
     });
+    if (evt.isFeatured) {
+      seededFeatured.push({
+        id: saved.id,
+        priceCents: saved.priceCents,
+        totalSeats: saved.totalSeats,
+      });
+    }
+  }
+
+  for (const feat of seededFeatured) {
+    const gaQty = Math.floor(feat.totalSeats * 0.75);
+    const vipQty = feat.totalSeats - gaQty;
+    await prisma.ticketTier.upsert({
+      where: { eventId_name: { eventId: feat.id, name: 'General Admission' } },
+      update: {},
+      create: {
+        eventId: feat.id,
+        name: 'General Admission',
+        description: 'Standard stadium & hall entry',
+        priceCents: feat.priceCents,
+        totalQuantity: gaQty,
+        availableQty: gaQty,
+        soldQuantity: 0,
+        reservedQty: 0,
+        isActive: true,
+        sortOrder: 1,
+      },
+    });
+    await prisma.ticketTier.upsert({
+      where: { eventId_name: { eventId: feat.id, name: 'VIP Lounge' } },
+      update: {},
+      create: {
+        eventId: feat.id,
+        name: 'VIP Lounge',
+        description: 'Front-row seating & hospitality lounge access',
+        priceCents: Math.round(feat.priceCents * 1.8),
+        totalQuantity: vipQty,
+        availableQty: vipQty,
+        soldQuantity: 0,
+        reservedQty: 0,
+        isActive: true,
+        sortOrder: 2,
+      },
+    });
+  }
+
+  const demoPromos = [
+    {
+      code: 'EARLYBIRD15',
+      title: 'Early Bird Privilege',
+      description: 'Save 15% (up to ₹400) on upcoming live events.',
+      badgeText: 'EARLY BIRD',
+      discountLabel: '15% OFF (up to ₹400)',
+      discountType: 'percentage',
+      discountValue: 15,
+      maxDiscountCents: 40000,
+      minBookingAmountCents: 50000,
+      minTickets: 1,
+      totalUsageLimit: 250,
+      perUserUsageLimit: 2,
+      isActive: true,
+      isDemo: true,
+      sortOrder: 1,
+    },
+    {
+      code: 'GROUP4PACK',
+      title: 'Group Booking Privilege',
+      description: 'Flat ₹500 off when booking 4 or more tickets together.',
+      badgeText: 'GROUP DEAL',
+      discountLabel: '₹500 OFF on 4+ Tickets',
+      discountType: 'fixed',
+      discountValue: 500,
+      maxDiscountCents: null,
+      minBookingAmountCents: 200000,
+      minTickets: 4,
+      totalUsageLimit: 100,
+      perUserUsageLimit: 2,
+      isActive: true,
+      isDemo: true,
+      sortOrder: 2,
+    },
+  ];
+
+  for (const p of demoPromos) {
+    await prisma.promotion.upsert({
+      where: { code: p.code },
+      update: {},
+      create: p,
+    });
   }
 
   console.log(
-    `Seeded admin (${admin.email}), ${CATEGORY_CATALOG.length} categories, and ${events.length} demo events (20 per category).`,
+    `Seeded admin (${admin.email}), ${CATEGORY_CATALOG.length} categories, ${events.length} demo events, featured ticket tiers, and ${demoPromos.length} demo promos.`,
   );
 }
 

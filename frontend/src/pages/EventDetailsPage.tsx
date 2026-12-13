@@ -14,7 +14,7 @@ import {
   Ticket,
   Users,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { bookTicketsApi } from '../api/bookings';
 import { getApiErrorMessage } from '../api/client';
@@ -70,7 +70,7 @@ export function EventDetailsPage() {
     refetchOnMount: 'always',
   });
 
-  const tiers: TicketTierItem[] = tiersQuery.data ?? [];
+  const tiers: TicketTierItem[] = useMemo(() => tiersQuery.data ?? [], [tiersQuery.data]);
 
   useEffect(() => {
     if (tiers.length > 0 && !tiers.some((t) => t.id === selectedTierId)) {
