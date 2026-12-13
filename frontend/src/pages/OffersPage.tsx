@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, ArrowRight, Sparkles, Tag } from 'lucide-react';
+import { AlertCircle, ArrowRight, Check, Copy, Sparkles, Tag } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getApiErrorMessage } from '../api/client';
@@ -8,14 +8,18 @@ import { fetchPromotions } from '../api/promotions';
 import { EmptyState } from '../components/EmptyState';
 import { EventGridSkeleton } from '../components/Skeleton';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { BookingModal } from '../features/events/BookingModal';
 import { EventCard } from '../features/events/EventCard';
 import type { EventItem } from '../types/api';
+import { formatCurrency } from '../utils/format';
 
 export function OffersPage() {
   const { isAuthenticated } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const [selectedEvent, setSelectedEvent] = useState<EventItem | null>(null);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   const promotionsQuery = useQuery({
     queryKey: ['promotions'],
@@ -113,14 +117,56 @@ export function OffersPage() {
                 </div>
 
                 <div className="mt-4 space-y-3 border-t border-slate-100 pt-3 dark:border-slate-800">
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex flex-wrap gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    {promo.minBookingAmount && promo.minBookingAmount > 0 ? (
+                      <span className="rounded bg-slate-100 px-2 py-0.5 dark:bg-slate-800">
+                        Min {formatCurrency(promo.minBookingAmount)}
+                      </span>
+                    ) : null}
+                    {promo.minTickets > 1 && (
+                      <span className="rounded bg-slate-100 px-2 py-0.5 dark:bg-slate-800">
+                        {promo.minTickets}+ tickets
+                      </span>
+                    )}
+                    {(promo.applicableCategories ?? []).map((cat) => (
+                      <span
+                        key={cat}
+                        className="rounded bg-slate-100 px-2 py-0.5 capitalize dark:bg-slate-800"
+                      >
+                        {cat}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="font-mono font-bold text-primary-600 dark:text-primary-400">
                       {promo.code}
                     </span>
-                    <span className="text-slate-500 dark:text-slate-400">
-                      {promo.discountLabel}
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(promo.code);
+                        setCopiedCode(promo.code);
+                        showToast(`Promo code ${promo.code} copied!`, 'success');
+                        setTimeout(() => setCopiedCode(null), 2000);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200"
+                    >
+                      {copiedCode === promo.code ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald-600" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          Copy Code
+                        </>
+                      )}
+                    </button>
                   </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {promo.discountLabel}
+                  </p>
                   <Link
                     to="/events?availableOnly=true"
                     className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-primary-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-primary-700"

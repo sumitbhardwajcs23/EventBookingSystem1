@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import { bookTicketsApi } from '../../api/bookings';
 import { getApiErrorMessage } from '../../api/client';
 import { fetchEventTiers } from '../../api/events';
+import { validatePromoCodeApi } from '../../api/promotions';
 import { useToast } from '../../context/ToastContext';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
-import type { EventItem, TicketTierItem } from '../../types/api';
+import type { EventItem, PromoValidationResult, TicketTierItem } from '../../types/api';
 import { formatCurrency, formatEventDate } from '../../utils/format';
 
 interface BookingModalProps {
@@ -17,6 +18,9 @@ interface BookingModalProps {
 export function BookingModal({ event, onClose }: BookingModalProps) {
   const [tickets, setTickets] = useState(1);
   const [selectedTierId, setSelectedTierId] = useState<string>('');
+  const [promoCodeInput, setPromoCodeInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<PromoValidationResult | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
@@ -33,6 +37,9 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
   useEffect(() => {
     setTickets(1);
     setSelectedTierId('');
+    setPromoCodeInput('');
+    setAppliedPromo(null);
+    setPromoError(null);
     setErrorMsg(null);
   }, [event]);
 
@@ -43,15 +50,43 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
     }
   }, [tiers, selectedTierId]);
 
+  useEffect(() => {
+    setAppliedPromo(null);
+    setPromoError(null);
+  }, [tickets, selectedTierId]);
+
   const activeTier = tiers.find((t) => t.id === selectedTierId) ?? null;
+
+  const validatePromoMutation = useMutation({
+    mutationFn: (code: string) =>
+      validatePromoCodeApi({
+        code,
+        eventId: event!.id,
+        tickets,
+        ...(activeTier ? { ticketTierId: activeTier.id } : {}),
+      }),
+    onSuccess: (res) => {
+      setPromoError(null);
+      setAppliedPromo(res);
+    },
+    onError: (err) => {
+      setAppliedPromo(null);
+      setPromoError(getApiErrorMessage(err, 'Invalid promo code.'));
+    },
+  });
 
   const mutation = useMutation({
     mutationFn: (count: number) =>
-      bookTicketsApi(event!.id, count, activeTier ? { ticketTierId: activeTier.id } : undefined),
+      bookTicketsApi(event!.id, count, {
+        ...(activeTier ? { ticketTierId: activeTier.id } : {}),
+        ...(appliedPromo ? { promoCode: appliedPromo.promoCode } : {}),
+      }),
     onSuccess: async (booking) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['events'] }),
         queryClient.invalidateQueries({ queryKey: ['bookings', 'me'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-promotions'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-inventory'] }),
       ]);
       showToast(
         `Booked ${booking.tickets} ticket${booking.tickets > 1 ? 's' : ''} for ${booking.event.name}!`,
@@ -73,7 +108,9 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
   const effectiveAvailable = activeTier ? activeTier.availableQuantity : event.seatsAvailable;
   const effectiveUnitPrice = activeTier ? activeTier.price : event.ticketPrice;
   const maxTickets = Math.max(1, effectiveAvailable);
-  const total = tickets * effectiveUnitPrice;
+  const subtotal = tickets * effectiveUnitPrice;
+  const discountAmount = appliedPromo ? appliedPromo.discountAmount : 0;
+  const total = Math.max(0, subtotal - discountAmount);
 
   return (
     <div
@@ -185,7 +222,48 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
             </div>
           </div>
 
-          <div className="mt-4 flex items-center justify-between border-t border-slate-200 pt-3 text-sm dark:border-slate-800">
+          <div className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                aria-label="Modal promo code"
+                value={promoCodeInput}
+                onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
+                placeholder="Promo code (optional)"
+                className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 placeholder:font-sans placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              />
+              {appliedPromo ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppliedPromo(null);
+                    setPromoCodeInput('');
+                    setPromoError(null);
+                  }}
+                  className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+                >
+                  Remove
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!promoCodeInput.trim() || validatePromoMutation.isPending}
+                  onClick={() => validatePromoMutation.mutate(promoCodeInput.trim())}
+                  className="rounded-lg border border-primary-600 px-3 py-1 text-xs font-semibold text-primary-600 disabled:opacity-50 dark:border-primary-400 dark:text-primary-400"
+                >
+                  Apply
+                </button>
+              )}
+            </div>
+            {promoError && <p className="text-xs text-rose-600">{promoError}</p>}
+            {appliedPromo && (
+              <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                {appliedPromo.message} (-{formatCurrency(discountAmount)})
+              </p>
+            )}
+          </div>
+
+          <div className="mt-2 flex items-center justify-between border-t border-slate-200 pt-3 text-sm dark:border-slate-800">
             <span className="text-slate-600 dark:text-slate-400">
               {tickets} × {formatCurrency(effectiveUnitPrice)}
             </span>

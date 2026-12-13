@@ -19,9 +19,10 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { bookTicketsApi } from '../api/bookings';
 import { getApiErrorMessage } from '../api/client';
 import { fetchEventById, fetchEventTiers } from '../api/events';
+import { validatePromoCodeApi } from '../api/promotions';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import type { BookingItem, TicketTierItem } from '../types/api';
+import type { BookingItem, PromoValidationResult, TicketTierItem } from '../types/api';
 import {
   formatCurrency,
   formatEventDate,
@@ -49,6 +50,9 @@ export function EventDetailsPage() {
     Number.isInteger(initialTicketsParam) && initialTicketsParam >= 1 ? initialTicketsParam : 1,
   );
   const [selectedTierId, setSelectedTierId] = useState<string>('');
+  const [promoCodeInput, setPromoCodeInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<PromoValidationResult | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
   const [confirmedBooking, setConfirmedBooking] = useState<BookingItem | null>(null);
   const [bookingError, setBookingError] = useState<string | null>(null);
 
@@ -84,15 +88,43 @@ export function EventDetailsPage() {
     }
   }, [eventQuery.data, activeTier]);
 
+  useEffect(() => {
+    setAppliedPromo(null);
+    setPromoError(null);
+  }, [tickets, selectedTierId]);
+
+  const validatePromoMutation = useMutation({
+    mutationFn: (code: string) =>
+      validatePromoCodeApi({
+        code,
+        eventId: id!,
+        tickets,
+        ...(activeTier ? { ticketTierId: activeTier.id } : {}),
+      }),
+    onSuccess: (res) => {
+      setPromoError(null);
+      setAppliedPromo(res);
+    },
+    onError: (err) => {
+      setAppliedPromo(null);
+      setPromoError(getApiErrorMessage(err, 'Invalid promo code.'));
+    },
+  });
+
   const bookMutation = useMutation({
     mutationFn: (count: number) =>
-      bookTicketsApi(id!, count, activeTier ? { ticketTierId: activeTier.id } : undefined),
+      bookTicketsApi(id!, count, {
+        ...(activeTier ? { ticketTierId: activeTier.id } : {}),
+        ...(appliedPromo ? { promoCode: appliedPromo.promoCode } : {}),
+      }),
     onSuccess: async (booking) => {
       setBookingError(null);
       setConfirmedBooking(booking);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['events'] }),
         queryClient.invalidateQueries({ queryKey: ['bookings', 'me'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-promotions'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-inventory'] }),
       ]);
       showToast(
         `Confirmed ${booking.tickets} ticket${booking.tickets > 1 ? 's' : ''} for ${booking.event.name}!`,
@@ -156,6 +188,8 @@ export function EventDetailsPage() {
   const catMeta = getCategoryMeta(event.category);
   const cityDisplay = getEventCityDisplay(event);
   const subtotal = tickets * effectiveUnitPrice;
+  const discountAmount = appliedPromo ? appliedPromo.discountAmount : 0;
+  const finalPayable = Math.max(0, subtotal - discountAmount);
 
   const handleBookNow = () => {
     setBookingError(null);
@@ -359,6 +393,12 @@ export function EventDetailsPage() {
                     <p>Ticket Category: {confirmedBooking.ticketTierName}</p>
                   )}
                   <p>Unit Price: {formatCurrency(confirmedBooking.unitPrice)}</p>
+                  {confirmedBooking.promoCode && confirmedBooking.discountAmount ? (
+                    <p>
+                      Promo ({confirmedBooking.promoCode}): -
+                      {formatCurrency(confirmedBooking.discountAmount)}
+                    </p>
+                  ) : null}
                   <p className="font-bold">
                     Total Price: {formatCurrency(confirmedBooking.totalPrice)}
                   </p>
@@ -500,7 +540,58 @@ export function EventDetailsPage() {
                   </div>
 
                   <div className="space-y-2 border-t border-slate-100 pt-4 text-sm dark:border-slate-800">
-                    <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                    <div>
+                      <label
+                        htmlFor="checkout-promo-code"
+                        className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+                      >
+                        Promo code
+                      </label>
+                      <div className="mt-1.5 flex gap-2">
+                        <input
+                          id="checkout-promo-code"
+                          type="text"
+                          value={promoCodeInput}
+                          onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
+                          placeholder="Enter promo code"
+                          className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-primary-900 placeholder:font-sans placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                        />
+                        {appliedPromo ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAppliedPromo(null);
+                              setPromoCodeInput('');
+                              setPromoError(null);
+                            }}
+                            className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200"
+                          >
+                            Remove
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!promoCodeInput.trim() || validatePromoMutation.isPending}
+                            onClick={() => validatePromoMutation.mutate(promoCodeInput.trim())}
+                            className="rounded-xl border border-primary-600 px-4 py-2 text-xs font-semibold text-primary-600 hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-primary-400 dark:text-primary-400"
+                          >
+                            {validatePromoMutation.isPending ? 'Checking...' : 'Apply'}
+                          </button>
+                        )}
+                      </div>
+                      {promoError && (
+                        <p className="mt-1.5 text-xs font-medium text-rose-600 dark:text-rose-400">
+                          {promoError}
+                        </p>
+                      )}
+                      {appliedPromo && (
+                        <p className="mt-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                          {appliedPromo.message} ({appliedPromo.promoCode})
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex justify-between pt-2 text-slate-600 dark:text-slate-400">
                       <span>Event</span>
                       <span className="max-w-[200px] truncate font-medium text-primary-900 dark:text-white">
                         {event.name}
@@ -512,10 +603,18 @@ export function EventDetailsPage() {
                       </span>
                       <span>{formatCurrency(subtotal)}</span>
                     </div>
+                    {appliedPromo && (
+                      <div className="flex justify-between font-medium text-emerald-700 dark:text-emerald-400">
+                        <span>Discount ({appliedPromo.promoCode})</span>
+                        <span data-testid="promo-discount-amount">
+                          -{formatCurrency(discountAmount)}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex justify-between text-base font-extrabold text-primary-900 dark:text-white">
                       <span>Total Payable</span>
                       <span className="text-primary-600 dark:text-primary-400">
-                        {formatCurrency(subtotal)}
+                        {formatCurrency(finalPayable)}
                       </span>
                     </div>
                   </div>

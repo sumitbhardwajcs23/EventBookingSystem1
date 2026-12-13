@@ -118,7 +118,7 @@ describe('StagePass Functional Modules — Inventory, Offers & Category Utilizat
 
     expect(await screen.findByText(/total redemptions/i)).toBeInTheDocument();
     expect(screen.getByText(/total discount given/i)).toBeInTheDocument();
-    expect(screen.getByText('EARLYBIRD15')).toBeInTheDocument();
+    expect(await screen.findByText('EARLYBIRD15')).toBeInTheDocument();
 
     // View redemption history modal
     const earlyRow = screen.getByText('EARLYBIRD15').closest('tr')!;

@@ -14,6 +14,16 @@ import { useToast } from '../../context/ToastContext';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import type { AdminPromotionItem } from '../../types/api';
 
+const optionalPositiveInt = z.preprocess(
+  (v) => (v === '' || v === null || v === undefined ? null : Number(v)),
+  z.number().int().min(1, 'Must be at least 1').nullable(),
+);
+
+const optionalNonNegNumber = z.preprocess(
+  (v) => (v === '' || v === null || v === undefined ? null : Number(v)),
+  z.number().min(0, 'Cannot be negative').nullable(),
+);
+
 const promoSchema = z.object({
   code: z.string().trim().min(2, 'Promo code is required').max(40),
   title: z.string().trim().min(2, 'Title is required').max(140),
@@ -22,7 +32,13 @@ const promoSchema = z.object({
   discountLabel: z.string().trim().min(2, 'Discount label is required').max(80),
   discountType: z.enum(['percentage', 'fixed']),
   discountValue: z.coerce.number().int().min(0, 'Discount value must be 0 or more'),
+  maxDiscount: optionalNonNegNumber,
+  minBookingAmount: z.coerce.number().min(0, 'Minimum booking amount cannot be negative').default(0),
   minTickets: z.coerce.number().int().min(1, 'Minimum tickets must be at least 1'),
+  totalUsageLimit: optionalPositiveInt,
+  perUserUsageLimit: optionalPositiveInt,
+  applicableCategoriesCsv: z.string().optional(),
+  applicableCitiesCsv: z.string().optional(),
   startsAtLocal: z.string().optional(),
   expiresAtLocal: z.string().optional(),
   isActive: z.boolean(),
@@ -65,7 +81,13 @@ export function PromotionFormModal({ open, promotion, onClose }: PromotionFormMo
       discountLabel: '',
       discountType: 'percentage',
       discountValue: 10,
+      maxDiscount: null,
+      minBookingAmount: 0,
       minTickets: 1,
+      totalUsageLimit: null,
+      perUserUsageLimit: null,
+      applicableCategoriesCsv: '',
+      applicableCitiesCsv: '',
       startsAtLocal: '',
       expiresAtLocal: '',
       isActive: true,
@@ -84,7 +106,13 @@ export function PromotionFormModal({ open, promotion, onClose }: PromotionFormMo
         discountLabel: promotion.discountLabel,
         discountType: promotion.discountType === 'fixed' ? 'fixed' : 'percentage',
         discountValue: promotion.discountValue,
+        maxDiscount: promotion.maxDiscount ?? null,
+        minBookingAmount: promotion.minBookingAmount ?? 0,
         minTickets: promotion.minTickets,
+        totalUsageLimit: promotion.totalUsageLimit ?? null,
+        perUserUsageLimit: promotion.perUserUsageLimit ?? null,
+        applicableCategoriesCsv: (promotion.applicableCategories ?? []).join(', '),
+        applicableCitiesCsv: (promotion.applicableCities ?? []).join(', '),
         startsAtLocal: toDateInput(promotion.startsAt),
         expiresAtLocal: toDateInput(promotion.expiresAt),
         isActive: promotion.isActive,
@@ -98,7 +126,13 @@ export function PromotionFormModal({ open, promotion, onClose }: PromotionFormMo
         discountLabel: '',
         discountType: 'percentage',
         discountValue: 10,
+        maxDiscount: null,
+        minBookingAmount: 0,
         minTickets: 1,
+        totalUsageLimit: null,
+        perUserUsageLimit: null,
+        applicableCategoriesCsv: '',
+        applicableCitiesCsv: '',
         startsAtLocal: '',
         expiresAtLocal: '',
         isActive: true,
@@ -108,6 +142,12 @@ export function PromotionFormModal({ open, promotion, onClose }: PromotionFormMo
 
   const mutation = useMutation({
     mutationFn: (values: PromoFormValues) => {
+      const parseCsv = (raw?: string) =>
+        (raw ?? '')
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean);
+
       const payload: AdminPromotionPayload = {
         code: values.code.trim().toUpperCase(),
         title: values.title.trim(),
@@ -116,7 +156,13 @@ export function PromotionFormModal({ open, promotion, onClose }: PromotionFormMo
         discountLabel: values.discountLabel.trim(),
         discountType: values.discountType,
         discountValue: values.discountValue,
+        maxDiscount: values.maxDiscount ?? null,
+        minBookingAmount: values.minBookingAmount ?? 0,
         minTickets: values.minTickets,
+        totalUsageLimit: values.totalUsageLimit ?? null,
+        perUserUsageLimit: values.perUserUsageLimit ?? null,
+        applicableCategories: parseCsv(values.applicableCategoriesCsv).map((s) => s.toLowerCase()),
+        applicableCities: parseCsv(values.applicableCitiesCsv),
         startsAt: values.startsAtLocal ? `${values.startsAtLocal}T00:00:00.000Z` : null,
         expiresAt: values.expiresAtLocal ? `${values.expiresAtLocal}T23:59:59.999Z` : null,
         isActive: values.isActive,
@@ -292,6 +338,109 @@ export function PromotionFormModal({ open, promotion, onClose }: PromotionFormMo
                 type="number"
                 min={1}
                 {...register('minTickets')}
+                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-primary-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="promo-max-discount"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
+                Maximum discount (₹)
+              </label>
+              <input
+                id="promo-max-discount"
+                type="number"
+                min={0}
+                placeholder="Optional cap (e.g. 500)"
+                {...register('maxDiscount')}
+                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-primary-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="promo-min-amount"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
+                Minimum booking amount (₹)
+              </label>
+              <input
+                id="promo-min-amount"
+                type="number"
+                min={0}
+                placeholder="0"
+                {...register('minBookingAmount')}
+                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-primary-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="promo-usage-limit"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
+                Total usage limit
+              </label>
+              <input
+                id="promo-usage-limit"
+                type="number"
+                min={1}
+                placeholder="Unlimited"
+                {...register('totalUsageLimit')}
+                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-primary-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="promo-per-user-limit"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
+                Per-user limit
+              </label>
+              <input
+                id="promo-per-user-limit"
+                type="number"
+                min={1}
+                placeholder="Unlimited"
+                {...register('perUserUsageLimit')}
+                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-primary-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="promo-categories"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
+                Applicable categories (comma-separated)
+              </label>
+              <input
+                id="promo-categories"
+                type="text"
+                placeholder="e.g. concert, sports (blank = all)"
+                {...register('applicableCategoriesCsv')}
+                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-primary-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="promo-cities"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
+                Applicable cities (comma-separated)
+              </label>
+              <input
+                id="promo-cities"
+                type="text"
+                placeholder="e.g. Delhi, Mumbai (blank = all)"
+                {...register('applicableCitiesCsv')}
                 className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-primary-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               />
             </div>
