@@ -6,6 +6,9 @@ import type { BookingRepository, BookingWithEventRecord } from './bookings.repos
 export interface PublicBooking {
   id: string;
   eventId: string;
+  ticketTierId: string | null;
+  ticketTierName: string | null;
+  promoCode: string | null;
   event: {
     name: string;
     venue: string;
@@ -14,6 +17,8 @@ export interface PublicBooking {
   };
   tickets: number;
   unitPrice: number;
+  subtotal: number;
+  discountAmount: number;
   totalPrice: number;
   bookedAt: string;
   status: BookingStatus;
@@ -39,6 +44,9 @@ export function toPublicBooking(record: BookingWithEventRecord, now: Date): Publ
   return {
     id: record.id,
     eventId: record.eventId,
+    ticketTierId: record.ticketTierId ?? null,
+    ticketTierName: record.ticketTierName ?? null,
+    promoCode: record.promoCode ?? null,
     event: {
       name: record.event.name,
       venue: record.event.venue,
@@ -47,6 +55,8 @@ export function toPublicBooking(record: BookingWithEventRecord, now: Date): Publ
     },
     tickets: record.tickets,
     unitPrice: centsToDecimal(record.unitPriceCents),
+    subtotal: centsToDecimal(record.subtotalCents ?? record.unitPriceCents * record.tickets),
+    discountAmount: centsToDecimal(record.discountCents ?? 0),
     totalPrice: centsToDecimal(record.totalPriceCents),
     bookedAt: record.bookedAt.toISOString(),
     status,
@@ -61,7 +71,12 @@ export class BookingService {
     private readonly clock: Clock,
   ) {}
 
-  async bookTickets(userId: string, eventId: string, tickets: number): Promise<PublicBooking> {
+  async bookTickets(
+    userId: string,
+    eventId: string,
+    tickets: number,
+    options?: { ticketTierId?: string; promoCode?: string },
+  ): Promise<PublicBooking> {
     if (!Number.isInteger(tickets) || tickets < 1) {
       throw new ValidationError(
         'Ticket count must be an integer greater than or equal to 1.',
@@ -75,6 +90,8 @@ export class BookingService {
       userId,
       eventId,
       tickets,
+      ...(options?.ticketTierId ? { ticketTierId: options.ticketTierId } : {}),
+      ...(options?.promoCode ? { promoCode: options.promoCode } : {}),
       now,
     });
 

@@ -3,6 +3,7 @@ import { authenticate, optionalAuthenticate, requireRole } from '../../middlewar
 import { validate } from '../../middleware/validate';
 import type { BookingsController } from '../bookings/bookings.controller';
 import { bookTicketsBodySchema } from '../bookings/bookings.schema';
+import type { InventoryController } from '../inventory/inventory.controller';
 import type { EventsController } from './events.controller';
 import {
   addSeatsBodySchema,
@@ -16,6 +17,7 @@ import {
 export function createEventsRouter(
   controller: EventsController,
   bookingsController?: BookingsController,
+  inventoryController?: InventoryController,
 ): Router {
   const router = Router();
 
@@ -28,6 +30,13 @@ export function createEventsRouter(
     controller.search,
   );
   router.get('/cities', controller.cities);
+  if (inventoryController) {
+    router.get(
+      '/:id/tiers',
+      validate({ params: eventIdParamsSchema }),
+      inventoryController.listPublicTiers,
+    );
+  }
   router.get('/:id', validate({ params: eventIdParamsSchema }), controller.getById);
 
   // Admin event management routes

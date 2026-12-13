@@ -22,6 +22,12 @@ import { CategoryService } from './modules/categories/categories.service';
 import { EventsController } from './modules/events/events.controller';
 import { PrismaEventRepository, type EventRepository } from './modules/events/events.repository';
 import { EventService } from './modules/events/events.service';
+import { InventoryController } from './modules/inventory/inventory.controller';
+import {
+  PrismaInventoryRepository,
+  type InventoryRepository,
+} from './modules/inventory/inventory.repository';
+import { InventoryService } from './modules/inventory/inventory.service';
 import { NewsletterController } from './modules/newsletter/newsletter.controller';
 import {
   PrismaNewsletterRepository,
@@ -56,6 +62,9 @@ export interface Container {
   promotionsRepository: PromotionsRepository;
   promotionsService: PromotionsService;
   promotionsController: PromotionsController;
+  inventoryRepository: InventoryRepository;
+  inventoryService: InventoryService;
+  inventoryController: InventoryController;
   newsletterRepository: NewsletterRepository;
   newsletterService: NewsletterService;
   newsletterController: NewsletterController;
@@ -92,6 +101,10 @@ export function createContainer(clock: Clock = new SystemClock()): Container {
   const promotionsService = new PromotionsService(promotionsRepository);
   const promotionsController = new PromotionsController(promotionsService);
 
+  const inventoryRepository = new PrismaInventoryRepository(prisma);
+  const inventoryService = new InventoryService(inventoryRepository, clock);
+  const inventoryController = new InventoryController(inventoryService);
+
   const newsletterRepository = new PrismaNewsletterRepository(prisma);
   const newsletterService = new NewsletterService(newsletterRepository);
   const newsletterController = new NewsletterController(newsletterService);
@@ -117,6 +130,9 @@ export function createContainer(clock: Clock = new SystemClock()): Container {
     promotionsRepository,
     promotionsService,
     promotionsController,
+    inventoryRepository,
+    inventoryService,
+    inventoryController,
     newsletterRepository,
     newsletterService,
     newsletterController,

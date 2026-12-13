@@ -19,6 +19,7 @@ export const bookTicketsBodySchema = z.object({
     })
     .int('Tickets must be an integer')
     .min(1, 'Tickets must be at least 1'),
+  ticketTierId: z.preprocess(emptyToUndefined, z.string().uuid('Invalid ticket tier ID').optional()),
 });
 
 export const myBookingsQuerySchema = z.object({

@@ -1,6 +1,13 @@
 import { Router } from 'express';
 import { authenticate, requireRole } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
+import type { InventoryController } from '../inventory/inventory.controller';
+import {
+  adminInventoryQuerySchema,
+  createTicketTierBodySchema,
+  tierIdParamsSchema,
+  updateTicketTierBodySchema,
+} from '../inventory/inventory.schema';
 import type { AdminController } from './admin.controller';
 import {
   adminBookingsQuerySchema,
@@ -13,7 +20,10 @@ import {
   updatePromotionBodySchema,
 } from './admin.schema';
 
-export function createAdminRouter(controller: AdminController): Router {
+export function createAdminRouter(
+  controller: AdminController,
+  inventoryController?: InventoryController,
+): Router {
   const router = Router();
 
   router.use(authenticate, requireRole('ADMIN'));
@@ -40,6 +50,29 @@ export function createAdminRouter(controller: AdminController): Router {
     validate({ params: promotionIdParamsSchema }),
     controller.deletePromotion,
   );
+
+  if (inventoryController) {
+    router.get(
+      '/inventory',
+      validate({ query: adminInventoryQuerySchema }),
+      inventoryController.overview,
+    );
+    router.post(
+      '/inventory/tiers',
+      validate({ body: createTicketTierBodySchema }),
+      inventoryController.createTier,
+    );
+    router.patch(
+      '/inventory/tiers/:tierId',
+      validate({ params: tierIdParamsSchema, body: updateTicketTierBodySchema }),
+      inventoryController.updateTier,
+    );
+    router.delete(
+      '/inventory/tiers/:tierId',
+      validate({ params: tierIdParamsSchema }),
+      inventoryController.deleteTier,
+    );
+  }
 
   return router;
 }
