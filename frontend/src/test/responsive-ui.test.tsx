@@ -25,6 +25,7 @@ describe('Responsive StagePass UI — Mobile Nav, Bottom Sheet, Filter Drawer & 
     const profileLink = within(bottomNav).getByRole('link', { name: /^profile$/i });
 
     expect(homeLink).toHaveAttribute('aria-current', 'page');
+    expect(profileLink).toHaveAttribute('href', '/profile');
 
     await user.click(exploreLink);
     await waitFor(() => {
@@ -127,11 +128,11 @@ describe('Responsive StagePass UI — Mobile Nav, Bottom Sheet, Filter Drawer & 
     const pwInput = await screen.findByLabelText(/^password$/i);
     expect(pwInput).toHaveAttribute('type', 'password');
 
-    const showBtn = screen.getByRole('button', { name: /show password/i });
+    const showBtn = screen.getByRole('button', { name: /reveal secret characters/i });
     await user.click(showBtn);
     expect(pwInput).toHaveAttribute('type', 'text');
 
-    const hideBtn = screen.getByRole('button', { name: /hide password/i });
+    const hideBtn = screen.getByRole('button', { name: /hide secret characters/i });
     await user.click(hideBtn);
     expect(pwInput).toHaveAttribute('type', 'password');
   });

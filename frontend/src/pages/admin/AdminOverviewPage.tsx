@@ -204,7 +204,7 @@ export function AdminOverviewPage() {
           ) : (
             <section
               aria-label="Platform statistics"
-              className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+              className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4"
             >
               {/* Total Revenue */}
               <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -374,7 +374,7 @@ export function AdminOverviewPage() {
 
           {/* Row 3: Recent Bookings + Event Management */}
           <div className="grid gap-6 lg:grid-cols-3">
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2 dark:border-slate-800 dark:bg-slate-900">
+            <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2 dark:border-slate-800 dark:bg-slate-900">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Ticket className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />

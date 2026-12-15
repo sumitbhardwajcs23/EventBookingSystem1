@@ -83,7 +83,7 @@ export function MyBookingsPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
+        <div className="no-scrollbar flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
           {tabs.map((tab) => {
             const active = activeTab === tab.value;
             return (
@@ -94,7 +94,7 @@ export function MyBookingsPage() {
                   setActiveTab(tab.value);
                   setPage(1);
                 }}
-                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                className={`shrink-0 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-medium transition sm:px-3 sm:py-1.5 sm:text-sm ${
                   active
                     ? 'bg-primary-600 text-white'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
@@ -179,7 +179,7 @@ export function MyBookingsPage() {
 
       {selectedDetails && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
           role="presentation"
         >
           <div
@@ -187,8 +187,9 @@ export function MyBookingsPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="booking-details-title"
-            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900"
+            className="pb-safe max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-slate-200 bg-white p-5 shadow-xl sm:rounded-2xl sm:p-6 dark:border-slate-800 dark:bg-slate-900"
           >
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-300 sm:hidden dark:bg-slate-700" />
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
               <h2
                 id="booking-details-title"
