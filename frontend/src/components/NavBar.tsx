@@ -228,7 +228,7 @@ export function NavBar() {
           <StagePassLogo />
         </Link>
 
-        <div className="hidden min-w-0 items-center gap-1 lg:flex xl:gap-1.5">
+        <div className="hidden min-w-0 items-center gap-1 xl:flex xl:gap-1.5">
           {navItems
             .filter((item) => !item.mobileOnly)
             .map((item) => (
@@ -416,7 +416,7 @@ export function NavBar() {
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-label="Toggle navigation menu"
             aria-expanded={menuOpen}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 xl:hidden"
           >
             {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
@@ -428,9 +428,9 @@ export function NavBar() {
           <div
             aria-hidden="true"
             onClick={() => setMenuOpen(false)}
-            className="fixed inset-x-0 bottom-0 top-[57px] z-30 bg-slate-950/30 backdrop-blur-[1px] lg:hidden"
+            className="fixed inset-x-0 bottom-0 top-[57px] z-30 bg-slate-950/30 backdrop-blur-[1px] xl:hidden"
           />
-          <div className="relative z-40 border-t border-slate-100 bg-white px-4 py-3 shadow-lg dark:border-slate-800 dark:bg-slate-900 lg:hidden">
+          <div className="relative z-40 border-t border-slate-100 bg-white px-4 py-3 shadow-lg dark:border-slate-800 dark:bg-slate-900 xl:hidden">
             <div className="flex flex-col gap-1.5">
               {navItems.map((item) => (
                 <Link
