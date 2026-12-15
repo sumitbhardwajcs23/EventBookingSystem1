@@ -8,7 +8,7 @@ import { validatePromoCodeApi } from '../../api/promotions';
 import { useToast } from '../../context/ToastContext';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import type { EventItem, PromoValidationResult, TicketTierItem } from '../../types/api';
-import { formatCurrency, formatEventDate } from '../../utils/format';
+import { formatCurrency, formatEventDate, getEventBannerUrl } from '../../utils/format';
 
 interface BookingModalProps {
   event: EventItem | null;
@@ -114,7 +114,7 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       role="presentation"
     >
       <div
@@ -122,29 +122,37 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="booking-modal-title"
-        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900"
+        className="pb-safe max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-slate-200 bg-white p-5 shadow-xl sm:rounded-2xl sm:p-6 dark:border-slate-800 dark:bg-slate-900"
       >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <p className="font-mono text-xs text-primary-600 dark:text-primary-400">
-              {event.eventCode}
-            </p>
-            <h2
-              id="booking-modal-title"
-              className="mt-0.5 text-lg font-bold text-slate-900 dark:text-white"
-            >
-              {event.name}
-            </h2>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              {event.venue} · {formatEventDate(event.eventDate)}
-            </p>
+        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-300 sm:hidden dark:bg-slate-700" />
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <img
+              src={getEventBannerUrl(event)}
+              alt=""
+              className="h-14 w-16 shrink-0 rounded-xl object-cover"
+            />
+            <div className="min-w-0">
+              <p className="font-mono text-xs text-primary-600 dark:text-primary-400">
+                {event.eventCode}
+              </p>
+              <h2
+                id="booking-modal-title"
+                className="mt-0.5 truncate text-base font-bold text-slate-900 sm:text-lg dark:text-white"
+              >
+                {event.name}
+              </h2>
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                {event.venue} · {formatEventDate(event.eventDate)}
+              </p>
+            </div>
           </div>
           <button
             type="button"
             disabled={mutation.isPending}
             onClick={onClose}
             aria-label="Close booking dialog"
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+            className="min-h-[36px] min-w-[36px] shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
           >
             <X className="h-5 w-5" />
           </button>
@@ -200,7 +208,7 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
                 aria-label="Decrease tickets"
                 disabled={tickets <= 1 || mutation.isPending}
                 onClick={() => setTickets((t) => Math.max(1, t - 1))}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
               >
                 <Minus className="h-4 w-4" />
               </button>
@@ -215,7 +223,7 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
                 aria-label="Increase tickets"
                 disabled={tickets >= maxTickets || mutation.isPending}
                 onClick={() => setTickets((t) => Math.min(maxTickets, t + 1))}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
               >
                 <Plus className="h-4 w-4" />
               </button>
@@ -273,12 +281,12 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
           </div>
         </div>
 
-        <div className="mt-6 flex justify-end gap-3">
+        <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end sm:gap-3">
           <button
             type="button"
             disabled={mutation.isPending}
             onClick={onClose}
-            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="min-h-[44px] rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             Cancel
           </button>
@@ -286,7 +294,7 @@ export function BookingModal({ event, onClose }: BookingModalProps) {
             type="button"
             disabled={mutation.isPending}
             onClick={() => mutation.mutate(tickets)}
-            className="rounded-lg bg-primary-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="min-h-[44px] rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {mutation.isPending ? 'Booking...' : 'Confirm booking'}
           </button>

@@ -95,7 +95,7 @@ export function CategoryCharts({
             viewBox={`0 0 ${barW} ${barH}`}
             role="img"
             aria-label="Category-wise ticket sales bar chart"
-            className="h-56 w-full min-w-[340px]"
+            className="h-52 w-full sm:h-56"
           >
             {activeCats.map((cat, idx) => {
               const rowH = (barH - padT - padB) / Math.max(activeCats.length, 1);
@@ -148,7 +148,7 @@ export function CategoryCharts({
             viewBox={`0 0 ${barW} ${barH}`}
             role="img"
             aria-label="Category-wise revenue chart"
-            className="h-56 w-full min-w-[340px]"
+            className="h-52 w-full sm:h-56"
           >
             <line x1={40} x2={barW - 15} y1={revBaseY} y2={revBaseY} stroke="#cbd5e1" />
             {activeCats.map((cat, idx) => {
@@ -205,7 +205,7 @@ export function CategoryCharts({
             viewBox={`0 0 ${barW} ${barH}`}
             role="img"
             aria-label="Category utilization percentage chart"
-            className="h-56 w-full min-w-[340px]"
+            className="h-52 w-full sm:h-56"
           >
             {activeCats.map((cat, idx) => {
               const rowH = (barH - padT - padB) / Math.max(activeCats.length, 1);
@@ -278,7 +278,7 @@ export function CategoryCharts({
               viewBox={`0 0 ${trendW} ${trendH}`}
               role="img"
               aria-label="Booking trends over time chart"
-              className="h-56 w-full min-w-[340px]"
+              className="h-52 w-full sm:h-56"
             >
               <line
                 x1={trendPadL}

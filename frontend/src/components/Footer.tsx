@@ -4,7 +4,7 @@ import { StagePassLogo } from './StagePassLogo';
 export function Footer() {
   return (
     <footer className="border-t border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
           <div className="md:col-span-4">
             <StagePassLogo />
@@ -17,7 +17,7 @@ export function Footer() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:col-span-5">
+          <div className="grid grid-cols-1 gap-6 min-[380px]:grid-cols-2 sm:grid-cols-3 md:col-span-5">
             <div>
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Company</h3>
               <ul className="mt-3 space-y-2 text-sm">
@@ -149,9 +149,9 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-6 text-xs text-slate-500 dark:border-slate-800">
+        <div className="mt-8 flex flex-col items-start justify-between gap-4 border-t border-slate-100 pt-6 text-xs text-slate-500 sm:mt-10 sm:flex-row sm:items-center dark:border-slate-800">
           <p>© 2026 StagePass. All rights reserved. Demo catalog showcased for verification.</p>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <Link to="/about#privacy" className="hover:text-slate-900 dark:hover:text-white">
               Privacy Policy
             </Link>

@@ -50,12 +50,14 @@ interface CategoryListProps {
   categories?: CategoryItem[];
   activeCategory?: string;
   onSelectCategory?: (slug: string) => void;
+  showAllChip?: boolean;
 }
 
 export function CategoryList({
   categories,
   activeCategory = '',
   onSelectCategory,
+  showAllChip = false,
 }: CategoryListProps) {
   const navigate = useNavigate();
   const items = categories && categories.length > 0 ? categories : FALLBACK_CATEGORIES;
@@ -69,8 +71,22 @@ export function CategoryList({
   };
 
   return (
-    <section aria-label="Event categories" className="mx-auto max-w-7xl px-4 py-2 sm:px-6 lg:px-8">
-      <div className="no-scrollbar flex flex-nowrap items-center gap-2.5 overflow-x-auto whitespace-nowrap pb-1 lg:justify-center">
+    <section aria-label="Event categories" className="mx-auto max-w-7xl py-1">
+      <div className="no-scrollbar flex flex-nowrap items-center gap-2 overflow-x-auto whitespace-nowrap pb-1">
+        {showAllChip && (
+          <button
+            type="button"
+            onClick={() => handleClick('')}
+            aria-pressed={!activeCategory}
+            className={`inline-flex shrink-0 items-center rounded-full border px-4 py-2 text-xs font-semibold transition sm:text-sm ${
+              !activeCategory
+                ? 'border-primary-600 bg-primary-600 text-white shadow-sm'
+                : 'border-slate-200 bg-white text-slate-700 hover:border-primary-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200'
+            }`}
+          >
+            All
+          </button>
+        )}
         {items.map((cat) => {
           const isSelected = activeCategory.toLowerCase() === cat.slug.toLowerCase();
           const meta = getCategoryMeta(cat.slug);
@@ -80,14 +96,14 @@ export function CategoryList({
               type="button"
               onClick={() => handleClick(cat.slug)}
               aria-pressed={isSelected}
-              className={`inline-flex items-center gap-2.5 rounded-xl border px-4 py-2.5 text-sm font-semibold shadow-sm transition ${
+              className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold shadow-sm transition sm:rounded-xl sm:px-4 sm:py-2.5 sm:text-sm ${
                 isSelected
                   ? 'border-primary-600 bg-primary-600 text-white shadow-md'
                   : 'border-slate-200 bg-white text-slate-800 hover:-translate-y-0.5 hover:border-primary-300 hover:shadow dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100'
               }`}
             >
               <span
-                className={`flex h-7 w-7 items-center justify-center rounded-lg ${
+                className={`hidden h-6 w-6 items-center justify-center rounded-lg sm:flex ${
                   isSelected ? 'bg-white/20 text-white' : meta.iconBg
                 }`}
               >

@@ -58,6 +58,12 @@ export function NavBar() {
   }, [location.pathname, searchParams]);
 
   useEffect(() => {
+    setMenuOpen(false);
+    setProfileOpen(false);
+    setSearchOpen(false);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
       if (profileRef.current && !profileRef.current.contains(e.target as Node)) {
         setProfileOpen(false);
@@ -66,8 +72,19 @@ export function NavBar() {
         setSearchOpen(false);
       }
     };
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        setProfileOpen(false);
+        setSearchOpen(false);
+      }
+    };
     document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, []);
 
   useEffect(() => {
@@ -195,7 +212,7 @@ export function NavBar() {
   ];
 
   const getNavItemClass = (isActive: boolean, extra = '') =>
-    `relative inline-flex items-center whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm transition-colors ${
+    `relative inline-flex items-center whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] xl:px-2.5 xl:text-sm transition-colors ${
       isActive
         ? 'bg-primary-50 font-semibold text-primary-700 ring-1 ring-inset ring-primary-200 dark:bg-primary-950/70 dark:text-primary-300 dark:ring-primary-800'
         : 'font-medium text-slate-600 hover:bg-slate-100/80 hover:text-primary-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white'
@@ -205,13 +222,13 @@ export function NavBar() {
     <header className="sticky top-0 z-40 border-b border-slate-100 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
       <nav
         aria-label="Primary navigation"
-        className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8"
+        className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3 lg:px-8"
       >
         <Link to="/" className="shrink-0">
           <StagePassLogo />
         </Link>
 
-        <div className="hidden items-center gap-1.5 lg:flex">
+        <div className="hidden min-w-0 items-center gap-1 xl:flex xl:gap-1.5">
           {navItems
             .filter((item) => !item.mobileOnly)
             .map((item) => (
@@ -232,8 +249,8 @@ export function NavBar() {
             ))}
         </div>
 
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          <div className="hidden items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800 md:flex">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+          <div className="flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-1 text-xs sm:gap-1.5 sm:px-3 sm:py-1.5 dark:border-slate-700 dark:bg-slate-800">
             <MapPin className="h-3.5 w-3.5 shrink-0 text-primary-600 dark:text-primary-400" />
             <label htmlFor="nav-city-selector" className="sr-only">
               Choose city
@@ -243,7 +260,7 @@ export function NavBar() {
               aria-label="Choose city"
               value={selectedCity}
               onChange={(e) => handleCitySelect(e.target.value)}
-              className="bg-transparent font-medium text-slate-700 focus:outline-none dark:bg-slate-800 dark:text-slate-200"
+              className="max-w-[76px] truncate bg-transparent font-medium text-slate-700 focus:outline-none sm:max-w-[116px] dark:bg-slate-800 dark:text-slate-200"
             >
               <option value="">All Cities</option>
               {(citiesQuery.data ?? []).map((c) => (
@@ -274,7 +291,7 @@ export function NavBar() {
                     setSearchOpen(false);
                   }
                 }}
-                className="absolute right-0 top-12 z-50 flex w-72 items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900 sm:w-80"
+                className="fixed left-4 right-4 top-16 z-50 flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl sm:absolute sm:left-auto sm:right-0 sm:top-12 sm:w-80 dark:border-slate-700 dark:bg-slate-900"
               >
                 <Search className="ml-1.5 h-4 w-4 shrink-0 text-slate-400" />
                 <label htmlFor="nav-quick-search-input" className="sr-only">
@@ -399,7 +416,7 @@ export function NavBar() {
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-label="Toggle navigation menu"
             aria-expanded={menuOpen}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 lg:hidden"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 xl:hidden"
           >
             {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
@@ -407,86 +424,73 @@ export function NavBar() {
       </nav>
 
       {menuOpen && (
-        <div className="border-t border-slate-100 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 lg:hidden">
-          <div className="flex flex-col gap-1.5">
-            <div className="mb-1 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 md:hidden">
-              <MapPin className="h-4 w-4 text-primary-600 dark:text-primary-400" />
-              <select
-                aria-label="Mobile city selector"
-                value={selectedCity}
-                onChange={(e) => {
-                  handleCitySelect(e.target.value);
-                  setMenuOpen(false);
-                }}
-                className="w-full bg-transparent text-slate-800 focus:outline-none dark:bg-slate-800 dark:text-slate-100"
-              >
-                <option value="">All Cities</option>
-                {(citiesQuery.data ?? []).map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setMenuOpen(false)}
+            className="fixed inset-x-0 bottom-0 top-[57px] z-30 bg-slate-950/30 backdrop-blur-[1px] xl:hidden"
+          />
+          <div className="relative z-40 border-t border-slate-100 bg-white px-4 py-3 shadow-lg dark:border-slate-800 dark:bg-slate-900 xl:hidden">
+            <div className="flex flex-col gap-1.5">
+              {navItems.map((item) => (
+                <Link
+                  key={item.key}
+                  to={item.to}
+                  onClick={() => setMenuOpen(false)}
+                  aria-current={item.isActive ? 'page' : undefined}
+                  className={getNavItemClass(item.isActive, 'min-h-[44px] w-full justify-between px-3 py-2.5')}
+                >
+                  <span>{item.mobileLabel ?? item.label}</span>
+                  {item.isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 rounded-full bg-primary-600 dark:bg-primary-400"
+                    />
+                  )}
+                </Link>
+              ))}
 
-            {navItems.map((item) => (
-              <Link
-                key={item.key}
-                to={item.to}
-                onClick={() => setMenuOpen(false)}
-                aria-current={item.isActive ? 'page' : undefined}
-                className={getNavItemClass(item.isActive, 'w-full justify-between px-3 py-2')}
-              >
-                <span>{item.mobileLabel ?? item.label}</span>
-                {item.isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="h-2 w-2 rounded-full bg-primary-600 dark:bg-primary-400"
-                  />
+              <div className="mt-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                {isAuthenticated && user ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <Link
+                      to="/profile"
+                      onClick={() => setMenuOpen(false)}
+                      className="min-w-0 truncate text-sm font-semibold text-slate-900 dark:text-white"
+                    >
+                      {user.name}
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-400"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      Logout
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <Link
+                      to="/login"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex min-h-[44px] flex-1 items-center justify-center rounded-xl border border-slate-200 px-3 py-2 text-center text-sm font-medium text-slate-700 dark:border-slate-700 dark:text-slate-200"
+                    >
+                      Login
+                    </Link>
+                    <Link
+                      to="/register"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-primary-600 px-3 py-2 text-center text-sm font-semibold text-white"
+                    >
+                      Sign Up
+                    </Link>
+                  </div>
                 )}
-              </Link>
-            ))}
-
-            <div className="mt-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-              {isAuthenticated && user ? (
-                <div className="flex items-center justify-between">
-                  <Link
-                    to="/profile"
-                    onClick={() => setMenuOpen(false)}
-                    className="text-sm font-semibold text-slate-900 dark:text-white"
-                  >
-                    {user.name}
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-400"
-                  >
-                    <LogOut className="h-4 w-4" />
-                    Logout
-                  </button>
-                </div>
-              ) : (
-                <div className="flex gap-2">
-                  <Link
-                    to="/login"
-                    onClick={() => setMenuOpen(false)}
-                    className="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-center text-sm font-medium text-slate-700 dark:border-slate-700 dark:text-slate-200"
-                  >
-                    Login
-                  </Link>
-                  <Link
-                    to="/register"
-                    onClick={() => setMenuOpen(false)}
-                    className="flex-1 rounded-lg bg-primary-600 px-3 py-2 text-center text-sm font-semibold text-white"
-                  >
-                    Sign Up
-                  </Link>
-                </div>
-              )}
+              </div>
             </div>
           </div>
-        </div>
+        </>
       )}
     </header>
   );

@@ -52,6 +52,7 @@ interface EventCardProps {
   event: EventItem;
   onBook: (event: EventItem) => void;
   compact?: boolean;
+  density?: 'default' | 'dense';
   layout?: 'grid' | 'list';
   showTrendingBadge?: boolean;
 }
@@ -60,6 +61,7 @@ export function EventCard({
   event,
   onBook,
   compact = false,
+  density = 'default',
   layout = 'grid',
   showTrendingBadge = false,
 }: EventCardProps) {
@@ -84,10 +86,11 @@ export function EventCard({
   const cityDisplay = getEventCityDisplay(event);
   const isTrending = showTrendingBadge && (event.seatsSold ?? 0) > 0;
   const isList = layout === 'list';
+  const isDense = density === 'dense' && !isList;
 
   return (
     <article
-      className={`group flex overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 ${
+      className={`group flex min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 ${
         isList ? 'flex-col sm:flex-row' : 'flex-col'
       }`}
     >
@@ -135,17 +138,17 @@ export function EventCard({
         )}
       </Link>
 
-      <div className="flex flex-1 flex-col justify-between p-4">
-        <div>
-          <div className="flex items-center justify-between gap-2">
+      <div className={`flex flex-1 flex-col justify-between ${isDense ? 'p-3 sm:p-4' : 'p-4'}`}>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span
               className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${categoryMeta.badgeClass}`}
             >
               <CategoryMiniIcon category={event.category} />
-              {categoryMeta.label}
+              <span className="truncate">{categoryMeta.label}</span>
             </span>
             {!isStarted && !isSoldOut && !isLowSeats && (
-              <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+              <span className="truncate text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
                 Available · {event.seatsAvailable} left
               </span>
             )}
@@ -153,19 +156,21 @@ export function EventCard({
 
           <Link
             to={`/events/${event.id}`}
-            className="mt-2 block line-clamp-1 text-base font-bold text-primary-900 hover:text-primary-600 dark:text-white dark:hover:text-primary-400"
+            className={`mt-2 block line-clamp-1 font-bold text-primary-900 hover:text-primary-600 dark:text-white dark:hover:text-primary-400 ${
+              isDense ? 'text-sm sm:text-base' : 'text-base'
+            }`}
           >
             {event.name}
           </Link>
 
-          <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+          <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
             <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
             <span className="truncate">
               {event.venue} · {cityDisplay}
             </span>
           </p>
 
-          <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
             <Calendar className="h-3.5 w-3.5 shrink-0 text-slate-400" />
             <span className="truncate">{formatEventDate(event.eventDate)}</span>
           </p>
@@ -177,21 +182,21 @@ export function EventCard({
           )}
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-          <div>
-            <p className="text-base font-extrabold text-primary-900 dark:text-white">
+        <div className="mt-3 flex items-center justify-between gap-1.5 border-t border-slate-100 pt-2.5 sm:mt-4 sm:gap-2 sm:pt-3 dark:border-slate-800">
+          <div className="min-w-0 shrink-0">
+            <p className="whitespace-nowrap text-xs font-extrabold text-primary-900 sm:text-base dark:text-white">
               {formatCurrency(event.ticketPrice)}
-              <span className="ml-1 text-xs font-normal text-slate-500 dark:text-slate-400">
+              <span className="ml-1 hidden text-xs font-normal text-slate-500 sm:inline dark:text-slate-400">
                 onwards
               </span>
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {!compact && (
               <Link
                 to={`/events/${event.id}`}
-                className="rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="hidden rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:inline-flex dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
               >
                 View Details
               </Link>
@@ -201,14 +206,14 @@ export function EventCard({
               disabled={disabled}
               title={disabledReason}
               onClick={() => onBook(event)}
-              className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition sm:min-h-[36px] sm:px-3.5 sm:text-xs ${
                 disabled
                   ? 'cursor-not-allowed bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500'
                   : 'bg-primary-600 text-white shadow-sm hover:bg-primary-700'
               }`}
             >
               <span>{buttonLabel}</span>
-              {!disabled && <ArrowRight className="h-3.5 w-3.5" />}
+              {!disabled && <ArrowRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" />}
             </button>
           </div>
         </div>

@@ -92,9 +92,9 @@ export function SearchBar({
     <form
       onSubmit={handleSubmit}
       aria-label="Search events"
-      className="flex flex-col items-stretch gap-2 rounded-2xl border border-slate-200/90 bg-white p-2.5 shadow-md dark:border-slate-700 dark:bg-slate-900 lg:flex-row lg:items-center"
+      className="grid grid-cols-2 gap-2.5 rounded-2xl border border-slate-200/90 bg-white p-3 shadow-md dark:border-slate-700 dark:bg-slate-900 lg:flex lg:flex-row lg:items-center lg:gap-2 lg:p-2.5"
     >
-      <div className="flex flex-1 items-center gap-2.5 rounded-xl border border-slate-200/80 px-3 py-2 dark:border-slate-800">
+      <div className="col-span-2 flex min-w-0 items-center gap-2 rounded-xl border border-slate-200/80 px-3 py-2.5 sm:col-span-1 lg:flex-1 lg:py-2 dark:border-slate-800">
         <Search className="h-4 w-4 shrink-0 text-slate-400" />
         <label htmlFor="hero-search-q" className="sr-only">
           Search events, artists, organizers, or venues
@@ -113,7 +113,7 @@ export function SearchBar({
         />
       </div>
 
-      <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 px-3 py-2 dark:border-slate-800 lg:w-40">
+      <div className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200/80 px-3 py-2.5 dark:border-slate-800 lg:w-36 lg:py-2 xl:w-40">
         <MapPin className="h-4 w-4 shrink-0 text-slate-400" />
         <label htmlFor="hero-search-city" className="sr-only">
           Select City
@@ -139,7 +139,7 @@ export function SearchBar({
         </select>
       </div>
 
-      <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 px-3 py-2 dark:border-slate-800 lg:w-40">
+      <div className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200/80 px-3 py-2.5 dark:border-slate-800 lg:w-40 lg:py-2">
         <Calendar className="h-4 w-4 shrink-0 text-slate-400" />
         <label htmlFor="hero-search-date" className="sr-only">
           Select Date
@@ -158,7 +158,7 @@ export function SearchBar({
         />
       </div>
 
-      <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 px-3 py-2 dark:border-slate-800 lg:w-44">
+      <div className="col-span-2 flex min-w-0 items-center gap-2 rounded-xl border border-slate-200/80 px-3 py-2.5 sm:col-span-1 lg:w-44 lg:py-2 dark:border-slate-800">
         <Layers className="h-4 w-4 shrink-0 text-slate-400" />
         <label htmlFor="hero-search-category" className="sr-only">
           Select Category
@@ -183,10 +183,10 @@ export function SearchBar({
         </select>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="col-span-2 flex flex-wrap items-center gap-2 lg:w-auto lg:flex-nowrap">
         <button
           type="submit"
-          className="flex-1 whitespace-nowrap rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 lg:flex-none"
+          className="min-h-[42px] flex-1 whitespace-nowrap rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 lg:flex-none"
         >
           Search Events
         </button>

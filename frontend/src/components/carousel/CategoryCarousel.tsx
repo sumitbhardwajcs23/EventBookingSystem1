@@ -121,7 +121,7 @@ export function CategoryCarousel({
 
       <div
         ref={trackRef}
-        className="no-scrollbar mt-4 flex min-w-0 gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-4 sm:overflow-visible lg:grid-cols-8"
+        className="no-scrollbar mt-4 flex min-w-0 snap-x snap-mandatory gap-3 overflow-x-auto pb-2 sm:grid sm:grid-cols-2 sm:overflow-visible md:grid-cols-4"
       >
         {items.map((cat) => {
           const meta = getCategoryMeta(cat.slug);
@@ -132,35 +132,34 @@ export function CategoryCarousel({
               type="button"
               onClick={() => handleClick(cat.slug)}
               aria-pressed={selected}
-              className={`group flex min-w-[140px] shrink-0 flex-col overflow-hidden rounded-2xl border text-left shadow-sm transition sm:min-w-0 ${
+              className={`group relative w-[42%] min-w-[132px] shrink-0 snap-start overflow-hidden rounded-2xl border text-left shadow-sm transition sm:w-auto sm:min-w-0 ${
                 selected
                   ? 'border-primary-600 ring-2 ring-primary-500/30 dark:border-primary-400'
                   : 'border-slate-200/80 bg-white hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900'
               }`}
             >
-              <div className="relative h-16 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+              <div className="relative h-24 w-full overflow-hidden bg-slate-900 sm:h-28">
                 <img
                   src={meta.banner}
                   alt=""
                   loading="lazy"
                   className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                 />
-                <span
-                  className={`absolute bottom-1.5 left-1.5 flex h-7 w-7 items-center justify-center rounded-lg shadow-sm ${meta.iconBg}`}
-                >
-                  <CategoryTileIcon slug={cat.slug} />
-                </span>
-              </div>
-              <div className="px-2.5 py-2.5">
-                <span
-                  className={`block line-clamp-1 text-xs font-bold ${
-                    selected
-                      ? 'text-primary-600 dark:text-primary-400'
-                      : 'text-primary-900 dark:text-white'
-                  }`}
-                >
-                  {cat.name || meta.label}
-                </span>
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/25 to-transparent" />
+                <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 p-2.5 sm:p-3">
+                  <span
+                    className={`line-clamp-1 text-xs font-bold sm:text-sm ${
+                      selected ? 'text-blue-300' : 'text-white'
+                    }`}
+                  >
+                    {cat.name || meta.label}
+                  </span>
+                  <span
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg shadow-sm ${meta.iconBg}`}
+                  >
+                    <CategoryTileIcon slug={cat.slug} />
+                  </span>
+                </div>
               </div>
             </button>
           );

@@ -20,7 +20,7 @@ export function EventFormModal({ open, event, onClose }: EventFormModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       role="presentation"
     >
       <div
@@ -28,7 +28,7 @@ export function EventFormModal({ open, event, onClose }: EventFormModalProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="event-form-title"
-        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900"
+        className="pb-safe max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-3xl border border-slate-200 bg-white p-5 shadow-xl sm:rounded-2xl sm:p-6 dark:border-slate-800 dark:bg-slate-900"
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 id="event-form-title" className="text-lg font-bold text-primary-900 dark:text-white">
