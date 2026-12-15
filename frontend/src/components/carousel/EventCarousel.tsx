@@ -111,7 +111,7 @@ export function EventCarousel({
           {events.map((event) => (
             <div
               key={event.id}
-              className="w-[85%] shrink-0 snap-start sm:w-[48%] lg:w-[calc(25%-12px)]"
+              className="w-[68%] min-w-[228px] shrink-0 snap-start min-[480px]:w-[56%] sm:w-[calc(50%-8px)] lg:w-[calc(25%-12px)]"
             >
               <EventCard
                 event={event}

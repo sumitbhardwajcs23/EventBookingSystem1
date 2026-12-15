@@ -418,8 +418,8 @@ export function HomePage() {
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
-              <MapPin className="h-4 w-4 text-primary-600" />
+            <div className="flex flex-wrap items-center gap-2">
+              <MapPin className="h-4 w-4 shrink-0 text-primary-600" />
               <label htmlFor="near-city-select" className="sr-only">
                 Select city for nearby events
               </label>
@@ -452,7 +452,7 @@ export function HomePage() {
             </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-5 grid grid-cols-1 gap-4 min-[380px]:grid-cols-2 lg:grid-cols-4">
             {nearCityQuery.isLoading ? (
               [1, 2, 3, 4].map((n) => (
                 <div
@@ -542,7 +542,7 @@ export function HomePage() {
           <h2 className="text-xl font-extrabold tracking-tight text-primary-900 dark:text-white sm:text-2xl">
             Why Choose StagePass?
           </h2>
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-5 grid grid-cols-1 gap-4 min-[380px]:grid-cols-2 lg:grid-cols-4">
             <div className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-primary-600 dark:bg-blue-950 dark:text-blue-400">
                 <ShieldCheck className="h-5 w-5" />
