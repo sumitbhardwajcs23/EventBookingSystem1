@@ -182,9 +182,9 @@ export function EventCard({
           )}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 sm:mt-4 dark:border-slate-800">
-          <div className="min-w-0">
-            <p className="text-sm font-extrabold text-primary-900 sm:text-base dark:text-white">
+        <div className="mt-3 flex items-center justify-between gap-1.5 border-t border-slate-100 pt-2.5 sm:mt-4 sm:gap-2 sm:pt-3 dark:border-slate-800">
+          <div className="min-w-0 shrink-0">
+            <p className="whitespace-nowrap text-xs font-extrabold text-primary-900 sm:text-base dark:text-white">
               {formatCurrency(event.ticketPrice)}
               <span className="ml-1 hidden text-xs font-normal text-slate-500 sm:inline dark:text-slate-400">
                 onwards
@@ -192,7 +192,7 @@ export function EventCard({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {!compact && (
               <Link
                 to={`/events/${event.id}`}
@@ -206,14 +206,14 @@ export function EventCard({
               disabled={disabled}
               title={disabledReason}
               onClick={() => onBook(event)}
-              className={`inline-flex min-h-[34px] items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition sm:min-h-[36px] sm:px-3.5 ${
+              className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition sm:min-h-[36px] sm:px-3.5 sm:text-xs ${
                 disabled
                   ? 'cursor-not-allowed bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500'
                   : 'bg-primary-600 text-white shadow-sm hover:bg-primary-700'
               }`}
             >
               <span>{buttonLabel}</span>
-              {!disabled && <ArrowRight className="h-3.5 w-3.5" />}
+              {!disabled && <ArrowRight className="h-3 w-3 sm:h-3.5 sm:w-3.5" />}
             </button>
           </div>
         </div>

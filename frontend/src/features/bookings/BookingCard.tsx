@@ -101,9 +101,9 @@ export function BookingCard({ booking, onRequestCancel, onViewDetails }: Booking
               <button
                 type="button"
                 onClick={() => onViewDetails(booking)}
-                className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:flex-none dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 px-2.5 py-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 sm:flex-none sm:px-3 sm:text-xs dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
               >
-                <Eye className="h-3.5 w-3.5" />
+                <Eye className="h-3.5 w-3.5 shrink-0" />
                 View Booking Details
               </button>
             )}
@@ -111,7 +111,7 @@ export function BookingCard({ booking, onRequestCancel, onViewDetails }: Booking
               <button
                 type="button"
                 onClick={() => onRequestCancel(booking)}
-                className="inline-flex min-h-[40px] flex-1 items-center justify-center rounded-xl border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 sm:flex-none dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/40"
+                className="inline-flex min-h-[40px] flex-1 items-center justify-center whitespace-nowrap rounded-xl border border-rose-200 px-2.5 py-2 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 sm:flex-none sm:px-3 sm:text-xs dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/40"
               >
                 Cancel booking
               </button>

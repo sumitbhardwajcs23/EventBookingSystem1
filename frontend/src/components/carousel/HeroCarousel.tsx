@@ -193,7 +193,7 @@ export function HeroCarousel({ events, isLoading = false, onBook }: HeroCarousel
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-transparent to-transparent" />
             </div>
 
-            <div className="absolute inset-0 flex flex-col justify-end p-5 text-white sm:p-8 lg:p-9">
+            <div className="absolute inset-0 flex flex-col justify-end px-12 pb-5 pt-5 text-white sm:px-16 sm:py-8 lg:px-16 lg:py-9">
               <div className="max-w-xl">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full bg-primary-600 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white sm:px-3 sm:py-1 sm:text-xs">
