@@ -13,8 +13,9 @@ import {
   Sparkles,
   Ticket,
   Users,
+  X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { bookTicketsApi } from '../api/bookings';
 import { getApiErrorMessage } from '../api/client';
@@ -22,6 +23,7 @@ import { fetchEventById, fetchEventTiers } from '../api/events';
 import { validatePromoCodeApi } from '../api/promotions';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import type { BookingItem, PromoValidationResult, TicketTierItem } from '../types/api';
 import {
   formatCurrency,
@@ -55,6 +57,10 @@ export function EventDetailsPage() {
   const [promoError, setPromoError] = useState<string | null>(null);
   const [confirmedBooking, setConfirmedBooking] = useState<BookingItem | null>(null);
   const [bookingError, setBookingError] = useState<string | null>(null);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const mobileSheetRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap(mobileSheetRef, mobileSheetOpen, () => setMobileSheetOpen(false));
 
   const eventQuery = useQuery({
     queryKey: ['events', 'detail', id],
@@ -119,6 +125,7 @@ export function EventDetailsPage() {
       }),
     onSuccess: async (booking) => {
       setBookingError(null);
+      setMobileSheetOpen(false);
       setConfirmedBooking(booking);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['events'] }),
@@ -210,17 +217,17 @@ export function EventDetailsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-6xl px-4 pb-28 pt-5 sm:px-6 sm:pt-8 lg:px-8 lg:pb-10">
       <Link
         to="/events"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-primary-600 dark:text-slate-300"
+        className="inline-flex min-h-[36px] items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-primary-600 dark:text-slate-300"
       >
         <ArrowLeft className="h-4 w-4" />
         Back to all events
       </Link>
 
-      <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div className="relative h-64 w-full bg-slate-900 sm:h-80 lg:h-96">
+      <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:mt-4 dark:border-slate-800 dark:bg-slate-900">
+        <div className="relative h-56 w-full bg-slate-900 sm:h-80 lg:h-96">
           <img
             src={getEventBannerUrl(event)}
             alt={event.name}
@@ -260,17 +267,27 @@ export function EventDetailsPage() {
         </div>
       </div>
 
-      <div className="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-7">
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <div className="mt-6 grid grid-cols-1 gap-6 sm:mt-8 lg:grid-cols-12 lg:gap-8">
+        <div className="space-y-5 sm:space-y-6 lg:col-span-7">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900">
             <h2 className="text-lg font-bold text-primary-900 dark:text-white">
               About This Event
             </h2>
-            <p className="mt-3 leading-relaxed text-slate-600 dark:text-slate-300">
+            <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
               {event.description ||
                 `Join us live for ${event.name} at ${event.venue}, ${cityDisplay}. Instant e-ticket confirmation upon booking.`}
             </p>
           </section>
+
+          <div className="flex items-center justify-between rounded-2xl border border-blue-100 bg-blue-50/90 px-4 py-3.5 text-sm lg:hidden dark:border-blue-900/60 dark:bg-blue-950/40">
+            <span className="inline-flex items-center gap-2 font-semibold text-primary-900 dark:text-blue-100">
+              <Ticket className="h-4 w-4 text-primary-600 dark:text-primary-400" />
+              Available Tickets
+            </span>
+            <span className="text-base font-extrabold text-primary-600 dark:text-primary-300">
+              {effectiveAvailable.toLocaleString('en-IN')}
+            </span>
+          </div>
 
           <section className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2">
             <div className="flex items-start gap-3">
@@ -367,7 +384,7 @@ export function EventDetailsPage() {
           </section>
         </div>
 
-        <aside className="lg:col-span-5">
+        <aside className={confirmedBooking ? 'lg:col-span-5' : 'hidden lg:col-span-5 lg:block'}>
           <div className="sticky top-24 rounded-2xl border border-slate-200 bg-white p-6 shadow-md dark:border-slate-800 dark:bg-slate-900">
             <h2 className="text-lg font-bold text-primary-900 dark:text-white">
               Ticket Selection &amp; Summary
@@ -653,6 +670,203 @@ export function EventDetailsPage() {
           </div>
         </aside>
       </div>
+
+      {/* Mobile Sticky Bottom Booking Bar (positioned above MobileBottomNav) */}
+      <div
+        data-testid="mobile-sticky-booking-bar"
+        className="bottom-above-mobile-nav fixed inset-x-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-[0_-6px_24px_-8px_rgba(15,23,42,0.16)] backdrop-blur lg:hidden dark:border-slate-800 dark:bg-slate-900/95"
+      >
+        <div className="mx-auto flex max-w-lg items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">From</p>
+            <p className="truncate text-lg font-extrabold text-primary-900 dark:text-white">
+              {formatCurrency(effectiveUnitPrice)}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={unavailable}
+            onClick={() => setMobileSheetOpen(true)}
+            className="min-h-[44px] min-w-[156px] rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800"
+          >
+            {isStarted ? 'Event Started' : isSoldOut ? 'Sold Out' : 'Select Tickets'}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Ticket Selection Bottom Sheet */}
+      {mobileSheetOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 backdrop-blur-xs lg:hidden"
+          role="presentation"
+        >
+          <div
+            ref={mobileSheetRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Select tickets"
+            className="pb-safe max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+          >
+            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-300 dark:bg-slate-700" />
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg font-bold text-primary-900 dark:text-white">Book Tickets</h2>
+              <button
+                type="button"
+                aria-label="Close ticket sheet"
+                disabled={bookMutation.isPending}
+                onClick={() => setMobileSheetOpen(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950">
+              <img
+                src={getEventBannerUrl(event)}
+                alt=""
+                className="h-16 w-20 shrink-0 rounded-xl object-cover"
+              />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-primary-900 dark:text-white">
+                  {event.name}
+                </p>
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                  <Calendar className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{formatEventDate(event.eventDate)}</span>
+                </p>
+                <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                  <MapPin className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
+                    {event.venue}, {cityDisplay}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            {bookingError && (
+              <div
+                role="alert"
+                className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200"
+              >
+                {bookingError}
+              </div>
+            )}
+
+            <div className="mt-4 space-y-4">
+              {tiers.length > 0 && (
+                <div>
+                  <label
+                    htmlFor="sheet-tier-select"
+                    className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+                  >
+                    Ticket Category
+                  </label>
+                  <select
+                    id="sheet-tier-select"
+                    value={selectedTierId}
+                    onChange={(e) => setSelectedTierId(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  >
+                    {tiers.map((tier) => (
+                      <option key={tier.id} value={tier.id} disabled={tier.availableQuantity <= 0}>
+                        {tier.name} — {formatCurrency(tier.price)} ({tier.availableQuantity} left)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <h3 className="text-sm font-bold text-primary-900 dark:text-white">Ticket Details</h3>
+                <div className="mt-2.5 flex items-center justify-between text-sm">
+                  <span className="text-slate-600 dark:text-slate-400">
+                    Ticket Price (per ticket)
+                  </span>
+                  <span className="font-bold text-primary-900 dark:text-white">
+                    {formatCurrency(effectiveUnitPrice)}
+                  </span>
+                </div>
+
+                <div className="mt-3 flex items-center justify-between">
+                  <span className="text-sm text-slate-600 dark:text-slate-400">Quantity</span>
+                  <div className="flex items-center gap-3 rounded-xl border border-slate-200 px-2 py-1 dark:border-slate-700">
+                    <button
+                      type="button"
+                      aria-label="Decrease tickets"
+                      disabled={unavailable || tickets <= 1 || bookMutation.isPending}
+                      onClick={() => setTickets((t) => Math.max(1, t - 1))}
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-slate-800"
+                    >
+                      <Minus className="h-4 w-4" />
+                    </button>
+                    <span className="w-6 text-center text-sm font-bold text-primary-900 dark:text-white">
+                      {tickets}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Increase tickets"
+                      disabled={
+                        unavailable || tickets >= effectiveAvailable || bookMutation.isPending
+                      }
+                      onClick={() => setTickets((t) => Math.min(effectiveAvailable, t + 1))}
+                      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-slate-800"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2 border-t border-slate-100 pt-3 text-sm dark:border-slate-800">
+                <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                  <span>
+                    Subtotal ({tickets} × {formatCurrency(effectiveUnitPrice)})
+                  </span>
+                  <span className="font-semibold text-primary-900 dark:text-white">
+                    {formatCurrency(subtotal)}
+                  </span>
+                </div>
+                {appliedPromo && (
+                  <div className="flex justify-between font-medium text-emerald-700 dark:text-emerald-400">
+                    <span>Discount ({appliedPromo.promoCode})</span>
+                    <span>-{formatCurrency(discountAmount)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-base font-extrabold text-primary-900 dark:text-white">
+                  <span>Total</span>
+                  <span className="text-primary-600 dark:text-primary-400">
+                    {formatCurrency(finalPayable)}
+                  </span>
+                </div>
+              </div>
+
+              {!isAuthenticated && !unavailable && (
+                <p className="text-center text-xs text-slate-500 dark:text-slate-400">
+                  Sign in to book your tickets.
+                </p>
+              )}
+
+              <button
+                type="button"
+                disabled={unavailable || bookMutation.isPending}
+                onClick={handleBookNow}
+                className="min-h-[48px] w-full rounded-xl bg-primary-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800"
+              >
+                {isStarted
+                  ? 'Event Started'
+                  : isSoldOut
+                    ? 'Sold Out'
+                    : bookMutation.isPending
+                      ? 'Processing Booking...'
+                      : isAuthenticated
+                        ? 'Confirm Booking'
+                        : 'Continue to Login'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

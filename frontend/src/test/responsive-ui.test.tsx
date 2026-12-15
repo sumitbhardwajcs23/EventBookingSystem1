@@ -109,7 +109,7 @@ describe('Responsive StagePass UI — Mobile Nav, Bottom Sheet, Filter Drawer & 
     const sheet = await screen.findByRole('dialog', { name: /select tickets/i });
     const incBtn = within(sheet).getByRole('button', { name: /increase tickets/i });
     await user.click(incBtn);
-    expect(within(sheet).getByText(/₹2,998/)).toBeInTheDocument();
+    expect(within(sheet).getAllByText(/₹2,998/).length).toBeGreaterThanOrEqual(2);
 
     // Guest clicking Continue to Login preserves selected event and quantity
     await user.click(within(sheet).getByRole('button', { name: /continue to login/i }));
